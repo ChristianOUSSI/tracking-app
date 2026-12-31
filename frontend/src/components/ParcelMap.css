@@ -1,0 +1,117 @@
+.parcel-map {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.parcel-map-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.parcel-map-toolbar label {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.parcel-map-toolbar select {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #d5dbd3;
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+.parcel-map-canvas {
+  width: 100%;
+  height: 330px;
+  min-height: 280px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #e8eee8;
+  isolation: isolate;
+  z-index: 0;
+}
+
+.parcel-map-canvas .leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: #e8eee8;
+  font-family: inherit;
+}
+
+.parcel-map-canvas .leaflet-control-attribution {
+  font-size: 9px;
+}
+
+.parcel-map-marker {
+  border: 0;
+  background: transparent;
+}
+
+.parcel-map-marker span {
+  width: 14px;
+  height: 14px;
+  display: block;
+  border: 2px solid #fffefa;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 1px 5px rgb(22 35 27 / 32%);
+}
+
+.parcel-map-marker-destination span {
+  background: var(--ochre);
+}
+
+.parcel-map-marker-parcel span {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px 3px 10px 10px;
+  background: #9a573b;
+  transform: rotate(45deg);
+}
+
+.parcel-map-error,
+.parcel-map-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.parcel-map-error {
+  color: #925739;
+}
+
+.parcel-map-hint {
+  color: var(--green);
+}
+
+@media (max-width: 560px) {
+  .parcel-map-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .parcel-map-toolbar select {
+    width: 100%;
+  }
+
+  .parcel-map-canvas,
+  .parcel-map-canvas .leaflet-container {
+    height: 280px;
+  }
+}
+.parcel-map-loading {
+  min-height: min(56vw, 520px);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}

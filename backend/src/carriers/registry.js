@@ -9,13 +9,14 @@ import { MockCarrierAdapter } from './MockCarrierAdapter.js';
  * true for the tracking number handles the request.
  */
 const adapters = [new MockCarrierAdapter()];
+const disabledCodes = new Set();
 
 export function registerAdapter(adapter) {
   adapters.push(adapter);
 }
 
 export function getAdapterForTrackingNumber(trackingNumber) {
-  return adapters.find((adapter) => adapter.matches(trackingNumber)) ?? null;
+  return adapters.find((adapter) => !disabledCodes.has(adapter.code) && adapter.matches(trackingNumber)) ?? null;
 }
 
 export function getAdapterByCode(code) {
@@ -23,5 +24,20 @@ export function getAdapterByCode(code) {
 }
 
 export function listCarriers() {
-  return adapters.map((adapter) => ({ code: adapter.code, name: adapter.name }));
+  return listAllCarriers().filter((carrier) => carrier.enabled);
+}
+
+export function listAllCarriers() {
+  return adapters.map((adapter) => ({
+    code: adapter.code,
+    name: adapter.name,
+    enabled: !disabledCodes.has(adapter.code),
+  }));
+}
+
+export function setCarrierEnabled(code, enabled) {
+  if (!adapters.some((adapter) => adapter.code === code)) return false;
+  if (enabled) disabledCodes.delete(code);
+  else disabledCodes.add(code);
+  return true;
 }

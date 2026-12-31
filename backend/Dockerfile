@@ -16,6 +16,7 @@ COPY package.json ./
 COPY src ./src
 
 # Run as unprivileged user
+RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 
 EXPOSE 3001

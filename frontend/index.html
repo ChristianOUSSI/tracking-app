@@ -4,9 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Suivi de colis</title>
+    <meta
+      name="description"
+      content="Retrouvez les étapes de votre livraison au même endroit avec Atlas."
+    />
+    <meta name="theme-color" content="#f7f7f2" />
+    <title>Atlas | Suivi de colis</title>
   </head>
   <body>
+    <div id="app-preloader" class="app-preloader" role="status" aria-label="Atlas">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="26" />
+        <ellipse cx="32" cy="32" rx="11" ry="26" />
+        <path d="M7 25h50M7 39h50" />
+        <path class="preloader-route" d="M17 37c5-10 11-13 18-7s10 5 14-4" />
+        <circle class="preloader-point" cx="49" cy="26" r="3" />
+      </svg>
+      <span>ATLAS</span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

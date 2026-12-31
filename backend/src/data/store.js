@@ -102,3 +102,40 @@ export function getEventsForShipment(trackingNumber) {
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   );
 }
+
+export function listShipments() {
+  return [...shipments.values()].map((shipment) => ({
+    ...shipment,
+    origin: shipment.origin ? { ...shipment.origin } : null,
+    destination: shipment.destination ? { ...shipment.destination } : null,
+    events: getEventsForShipment(shipment.trackingNumber),
+  }));
+}
+
+export function updateShipmentStatus(trackingNumber, status, statusDescription) {
+  const shipment = shipments.get(trackingNumber);
+  if (!shipment) return null;
+
+  const events = eventsByShipment.get(trackingNumber) ?? [];
+  events.push(
+    createTrackingEvent({
+      shipmentId: trackingNumber,
+      timestamp: new Date().toISOString(),
+      location: null,
+      statusDescription,
+      status,
+    })
+  );
+  return applyShipmentOverride(trackingNumber, { currentStatus: status, events });
+}
+
+export function applyShipmentOverride(trackingNumber, override) {
+  const shipment = shipments.get(trackingNumber);
+  if (!shipment || !override) return null;
+  const updated = { ...shipment, currentStatus: override.currentStatus };
+  shipments.set(trackingNumber, updated);
+  if (Array.isArray(override.events)) {
+    eventsByShipment.set(trackingNumber, override.events.map((event) => ({ ...event })));
+  }
+  return { ...updated, events: getEventsForShipment(trackingNumber) };
+}

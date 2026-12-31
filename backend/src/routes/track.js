@@ -1,49 +1,208 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
+import { AdminStoreError } from '../admin/adminStore.js';
 import { getAdapterForTrackingNumber, listCarriers } from '../carriers/registry.js';
-
-const router = Router();
+import {
+  ATTACHMENT_DIRECTORY,
+  createSignedAttachmentUrl,
+  sendAttachmentFile,
+} from '../admin/attachmentFiles.js';
 
 const TRACKING_NUMBER_PATTERN = /^[A-Za-z0-9-]{6,40}$/;
+const CHAT_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const SUPPORT_RATE_WINDOW_MS = 60 * 1000;
+const SUPPORT_RATE_LIMIT = 12;
 
-router.get('/carriers', (_req, res) => {
-  res.json({ carriers: listCarriers() });
-});
+function createSupportRateLimiter(limit) {
+  const requests = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.socket.remoteAddress || 'unknown';
+    const entry = requests.get(key);
+    if (!entry || entry.expiresAt <= now) {
+      requests.set(key, { count: 1, expiresAt: now + SUPPORT_RATE_WINDOW_MS });
+    } else if (entry.count >= limit) {
+      res.setHeader('Retry-After', Math.ceil((entry.expiresAt - now) / 1000));
+      return res.status(429).json({
+        error: 'SUPPORT_RATE_LIMITED',
+        message: 'Trop de messages. Réessayez dans quelques instants.',
+      });
+    } else {
+      entry.count += 1;
+    }
 
-router.get('/track/:number', async (req, res, next) => {
-  try {
+    if (requests.size > 1000) {
+      for (const [address, rate] of requests) {
+        if (rate.expiresAt <= now) requests.delete(address);
+      }
+    }
+    next();
+  };
+}
+
+function readChatToken(req) {
+  const authorization = req.get('authorization') || '';
+  const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization);
+  return match && CHAT_TOKEN_PATTERN.test(match[1]) ? match[1] : '';
+}
+
+function hashChatToken(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export function createTrackingRouter({
+  adminStore,
+  attachmentDirectory = ATTACHMENT_DIRECTORY,
+  supabaseClient = null,
+}) {
+  const router = Router();
+  const limitSupportRequests = createSupportRateLimiter(SUPPORT_RATE_LIMIT);
+  const limitSupportReads = createSupportRateLimiter(120);
+
+  router.get('/carriers', (_req, res) => {
+    res.json({ carriers: listCarriers() });
+  });
+
+  router.post('/support/conversations', limitSupportRequests, async (req, res, next) => {
+    try {
+      if (!adminStore.isEnabled()) {
+        return res.status(503).json({
+          error: 'SUPPORT_UNAVAILABLE',
+          message: 'Le service d’assistance n’est pas encore configuré.',
+        });
+      }
+      const trackingNumber = typeof req.body?.trackingNumber === 'string'
+        ? req.body.trackingNumber.trim().toUpperCase()
+        : '';
+      if (!TRACKING_NUMBER_PATTERN.test(trackingNumber)) {
+        return res.status(400).json({ error: 'INVALID_TRACKING_NUMBER', message: 'Le numéro de suivi est invalide.' });
+      }
+      const adapter = getAdapterForTrackingNumber(trackingNumber);
+      if (!adapter || !(await adapter.track(trackingNumber))) {
+        return res.status(404).json({ error: 'SHIPMENT_NOT_FOUND', message: 'Aucun colis trouvé pour ce numéro de suivi.' });
+      }
+
+      const token = randomBytes(32).toString('base64url');
+      const conversation = await adminStore.createConversation({
+        id: randomUUID(),
+        trackingNumber,
+        tokenHash: hashChatToken(token),
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json({ conversation, token });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/support/conversations/:id', limitSupportReads, (req, res) => {
+    const token = readChatToken(req);
+    const conversation = token
+      ? adminStore.getCustomerConversation(req.params.id, hashChatToken(token))
+      : null;
+    if (!conversation) {
+      return res.status(404).json({ error: 'SUPPORT_CONVERSATION_NOT_FOUND', message: 'Conversation introuvable.' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ conversation });
+  });
+
+  router.post('/support/conversations/:id/messages', limitSupportRequests, async (req, res, next) => {
+    const token = readChatToken(req);
+    const conversation = token
+      ? adminStore.getCustomerConversation(req.params.id, hashChatToken(token))
+      : null;
+    if (!conversation) {
+      return res.status(404).json({ error: 'SUPPORT_CONVERSATION_NOT_FOUND', message: 'Conversation introuvable.' });
+    }
+    try {
+      const message = await adminStore.addConversationMessage(req.params.id, {
+        sender: 'customer',
+        text: req.body?.text,
+      });
+      res.status(201).json({ message });
+    } catch (error) {
+      if (error instanceof AdminStoreError) {
+        return res.status(400).json({ error: 'SUPPORT_MESSAGE_INVALID', message: error.message });
+      }
+      next(error);
+    }
+  });
+
+  router.get('/track/:number/attachments/:id', async (req, res, next) => {
     const trackingNumber = req.params.number.trim().toUpperCase();
-
-    if (!TRACKING_NUMBER_PATTERN.test(trackingNumber)) {
-      return res.status(400).json({
-        error: 'INVALID_TRACKING_NUMBER',
-        message: 'Le numéro de suivi est invalide.',
-      });
-    }
-
-    const adapter = getAdapterForTrackingNumber(trackingNumber);
-    if (!adapter) {
+    const attachment = adminStore.getAttachment(req.params.id);
+    if (
+      !TRACKING_NUMBER_PATTERN.test(trackingNumber) ||
+      !attachment ||
+      attachment.trackingNumber !== trackingNumber ||
+      !attachment.isPublic
+    ) {
       return res.status(404).json({
-        error: 'SHIPMENT_NOT_FOUND',
-        message: 'Aucun colis trouvé pour ce numéro de suivi.',
+        error: 'ATTACHMENT_NOT_FOUND',
+        message: 'Aucun document public trouvé pour ce colis.',
       });
     }
-
-    const result = await adapter.track(trackingNumber);
-    if (!result) {
-      return res.status(404).json({
-        error: 'SHIPMENT_NOT_FOUND',
-        message: 'Aucun colis trouvé pour ce numéro de suivi.',
-      });
+    if (supabaseClient) {
+      try {
+        const signedUrl = await createSignedAttachmentUrl(supabaseClient, attachment, { download: false });
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.redirect(302, signedUrl);
+      } catch (error) {
+        return next(error);
+      }
     }
+    sendAttachmentFile(res, next, attachment, { directory: attachmentDirectory, inline: true });
+  });
 
-    res.json({
-      carrier: { code: adapter.code, name: adapter.name },
-      shipment: result.shipment,
-      events: result.events,
-    });
-  } catch (error) {
-    next(error);
-  }
-});
+  router.get('/track/:number', async (req, res, next) => {
+    try {
+      const trackingNumber = req.params.number.trim().toUpperCase();
 
-export default router;
+      if (!TRACKING_NUMBER_PATTERN.test(trackingNumber)) {
+        return res.status(400).json({
+          error: 'INVALID_TRACKING_NUMBER',
+          message: 'Le numéro de suivi est invalide.',
+        });
+      }
+
+      const adapter = getAdapterForTrackingNumber(trackingNumber);
+      if (!adapter) {
+        return res.status(404).json({
+          error: 'SHIPMENT_NOT_FOUND',
+          message: 'Aucun colis trouvé pour ce numéro de suivi.',
+        });
+      }
+
+      const result = await adapter.track(trackingNumber);
+      if (!result) {
+        return res.status(404).json({
+          error: 'SHIPMENT_NOT_FOUND',
+          message: 'Aucun colis trouvé pour ce numéro de suivi.',
+        });
+      }
+
+      const override = adminStore.getShipmentOverride(trackingNumber);
+      res.json({
+        carrier: { code: adapter.code, name: adapter.name },
+        shipment: {
+          ...result.shipment,
+          ...(override ? { currentStatus: override.currentStatus } : {}),
+          currentPosition: adminStore.getShipmentLocation(trackingNumber),
+        },
+        events: override?.events || result.events,
+        attachments: adminStore.listShipmentAttachments(trackingNumber, true).map((attachment) => ({
+          id: attachment.id,
+          fileName: attachment.fileName,
+          mediaType: attachment.mediaType,
+          size: attachment.size,
+          url: `/api/track/${encodeURIComponent(trackingNumber)}/attachments/${encodeURIComponent(attachment.id)}`,
+        })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}

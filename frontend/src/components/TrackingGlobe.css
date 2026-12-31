@@ -1,0 +1,271 @@
+.tracking-globe {
+  min-width: 0;
+  margin: 0;
+}
+
+.tracking-globe-surface {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 17px 18px rgb(36 45 39 / 12%));
+  touch-action: pan-y;
+}
+
+.globe-ocean,
+.globe-sphere {
+  fill: #e8eee8;
+}
+
+.globe-rim {
+  fill: none;
+  stroke: #bdc9bd;
+  stroke-width: 2;
+}
+
+.globe-light {
+  fill: #fffefa;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.globe-shade {
+  fill: #294837;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+.globe-graticule path {
+  fill: none;
+  stroke: #bdc9bd;
+  stroke-width: 1.1;
+}
+
+.globe-country-points circle {
+  fill: #829687;
+  opacity: 0.48;
+}
+
+.globe-route-path {
+  fill: none;
+  stroke: #365b49;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.globe-origin-marker circle:first-child {
+  fill: #fffefa;
+  stroke: #365b49;
+  stroke-width: 2;
+}
+
+.globe-origin-marker circle:last-child {
+  fill: #365b49;
+}
+
+.globe-destination-marker circle:first-child {
+  fill: #fffefa;
+  stroke: #b27c45;
+  stroke-width: 2;
+}
+
+.globe-destination-marker circle:last-child {
+  fill: #b27c45;
+}
+
+.globe-parcel-marker {
+  pointer-events: all;
+}
+
+.globe-parcel-marker circle {
+  fill: #fffefa;
+  stroke: #9a573b;
+  stroke-width: 2.5;
+}
+
+.globe-parcel-marker path {
+  fill: #9a573b;
+}
+
+.globe-parcel-marker-editable {
+  cursor: grab;
+}
+
+.globe-parcel-marker-editable:active {
+  cursor: grabbing;
+}
+
+.tracking-globe-view-toggle {
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.tracking-globe-view-toggle button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid #d5dbd3;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tracking-globe-view-toggle button[aria-pressed='true'],
+.tracking-globe-view-toggle button:hover {
+  border-color: var(--green);
+  background: #edf1eb;
+}
+
+.globe-legend-parcel {
+  background: #9a573b;
+}
+
+.shipment-globe {
+  margin: 0;
+  padding: 18px 0 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  align-items: center;
+  gap: 25px;
+  border-top: 1px solid var(--border);
+}
+
+.shipment-globe .tracking-globe-view-toggle,
+.shipment-globe .parcel-map {
+  grid-column: 1 / -1;
+}
+
+.shipment-globe .tracking-globe-view-toggle {
+  grid-row: 1;
+}
+
+.shipment-globe > .tracking-globe-surface,
+.shipment-globe > .parcel-map {
+  grid-row: 2;
+}
+
+.shipment-globe > .tracking-globe-caption {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.shipment-globe .tracking-globe-surface {
+  width: min(100%, 320px);
+  justify-self: center;
+}
+
+.tracking-globe-caption {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.tracking-globe-legend {
+  display: grid;
+  gap: 12px;
+}
+
+.tracking-globe-legend > span {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tracking-globe-legend i {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  border-radius: 50%;
+}
+
+.globe-legend-origin {
+  background: var(--green);
+}
+
+.globe-legend-destination {
+  background: var(--ochre);
+}
+
+.tracking-globe-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tracking-globe-controls > span[aria-live] {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tracking-globe-controls button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d5dbd3;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.tracking-globe-controls button:hover {
+  border-color: var(--green);
+  background: #f0f4ef;
+}
+
+.tracking-globe-controls button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tracking-globe-surface {
+    transition: filter 240ms ease, transform 240ms ease;
+  }
+
+  .shipment-globe .tracking-globe-surface:hover {
+    filter: drop-shadow(0 22px 24px rgb(36 45 39 / 17%));
+    transform: translateY(-3px);
+  }
+}
+
+@media (max-width: 620px) {
+  .shipment-globe {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .shipment-globe .tracking-globe-view-toggle,
+  .shipment-globe > .tracking-globe-surface,
+  .shipment-globe > .parcel-map,
+  .shipment-globe > .tracking-globe-caption {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .shipment-globe .tracking-globe-surface {
+    width: min(100%, 280px);
+  }
+
+  .tracking-globe-caption {
+    gap: 12px;
+  }
+}

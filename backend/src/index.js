@@ -1,37 +1,36 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import compression from 'compression';
-import trackRouter from './routes/track.js';
+import { createApp } from './app.js';
+import { createAdminStore } from './admin/adminStore.js';
+import { setCarrierEnabled } from './carriers/registry.js';
 
-const app = express();
-const PORT = process.env.PORT || 3001;
+async function startServer() {
+  const allowedOrigins = (
+    process.env.ADMIN_ALLOWED_ORIGINS ||
+    (process.env.CORS_ORIGIN && process.env.CORS_ORIGIN !== '*' ? process.env.CORS_ORIGIN : '')
+  )
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
-app.disable('x-powered-by');
-app.use(helmet());
-app.use(compression());
-app.use(
-  cors({
-    origin: process.env.CORS_ORIGIN?.split(',') ?? '*',
-  })
-);
-app.use(express.json());
+  const adminStore = createAdminStore({
+    bootstrapUsername: process.env.ADMIN_USERNAME,
+    bootstrapPassword: process.env.ADMIN_PASSWORD,
+  });
+  const adminStatus = await adminStore.initialize();
+  if (adminStatus.enabled && (!allowedOrigins.length || allowedOrigins.includes('*'))) {
+    throw new Error('Set ADMIN_ALLOWED_ORIGINS to explicit frontend origins before enabling the admin panel.');
+  }
+  for (const [code, enabled] of Object.entries(adminStore.listCarrierSettings())) {
+    setCarrierEnabled(code, enabled);
+  }
+  const app = createApp({ adminStore, adminAllowedOrigins: allowedOrigins });
+  const port = Number(process.env.PORT) || 3001;
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', uptime: process.uptime() });
-});
+  app.listen(port, () => {
+    console.log(`Backend running on port ${port}. Admin ${adminStatus.enabled ? 'enabled' : 'disabled'}.`);
+  });
+}
 
-app.use('/api', trackRouter);
-
-app.use((_req, res) => {
-  res.status(404).json({ error: 'NOT_FOUND', message: 'Route inconnue.' });
-});
-
-app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Erreur interne du serveur.' });
-});
-
-app.listen(PORT, () => {
-  console.log(`Tracking API listening on port ${PORT}`);
+startServer().catch((error) => {
+  console.error('Backend startup failed:', error);
+  process.exitCode = 1;
 });

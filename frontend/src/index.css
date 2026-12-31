@@ -1,24 +1,25 @@
 :root {
-  --accent: #2563eb;
-  --accent-dark: #1d4ed8;
-  --border: #e2e8f0;
-  --surface: #ffffff;
-  --text-muted: #64748b;
-
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
   line-height: 1.5;
-  color: #0f172a;
-  background: #f8fafc;
-}
+  font-weight: 400;
+  color: #242d27;
+  background: #f7f7f2;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --border: #334155;
-    --surface: #1e293b;
-    --text-muted: #94a3b8;
-    color: #f1f5f9;
-    background: #0f172a;
-  }
+  --paper: #fffefa;
+  --canvas: #f7f7f2;
+  --ink: #242d27;
+  --muted: #6f7870;
+  --green: #365b49;
+  --green-dark: #294837;
+  --ochre: #b27c45;
+  --border: #e3e5de;
+  --terracotta: #a45b42;
+  --sage: #dce5dc;
+  --sky: #e8eee9;
 }
 
 * {
@@ -26,6 +27,178 @@
 }
 
 body {
-  margin: 0;
+  min-width: 320px;
   min-height: 100vh;
+  margin: 0;
+}
+
+.app-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: #f2f0e8;
+  color: var(--green);
+  transition: opacity 320ms ease, visibility 320ms ease;
+}
+
+.app-preloader svg {
+  width: 66px;
+  height: 66px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  animation: atlas-preloader-turn 2.8s ease-in-out infinite;
+}
+
+.app-preloader .preloader-route {
+  stroke: var(--terracotta);
+  stroke-linecap: round;
+  stroke-width: 2;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: atlas-route-draw 1.8s ease-in-out infinite;
+}
+
+.app-preloader .preloader-point {
+  fill: var(--terracotta);
+  stroke: #f2f0e8;
+  stroke-width: 1.5;
+}
+
+.app-preloader > span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.app-preloader-leaving {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@keyframes atlas-preloader-turn {
+  0%, 100% { transform: rotateY(-12deg) rotateZ(-2deg); }
+  50% { transform: rotateY(12deg) rotateZ(2deg); }
+}
+
+@keyframes atlas-route-draw {
+  0% { stroke-dashoffset: 48; }
+  65%, 100% { stroke-dashoffset: 0; }
+}
+
+.site-header-inner {
+  position: relative;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+.site-nav > a {
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.site-nav > a:hover,
+.site-nav > a[aria-current='page'] {
+  color: var(--green);
+}
+
+.site-nav > a[aria-current='page'] {
+  font-weight: 700;
+}
+
+.locale-toggle {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #d5dbd3;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.locale-toggle:hover {
+  background: #edf1eb;
+}
+
+.preference-error {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 3;
+  max-width: min(440px, 90vw);
+  margin: 0;
+  padding: 8px 11px;
+  border: 1px solid #e6d5cb;
+  background: #fbf7f3;
+  color: #925739;
+  font-size: 11px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ochre);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: #dce5dc;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .site-nav {
+    gap: 12px;
+  }
+
+  .site-nav > a {
+    font-size: 11px;
+  }
+
+  .locale-toggle {
+    width: 32px;
+    height: 32px;
+  }
 }

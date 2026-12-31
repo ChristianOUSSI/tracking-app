@@ -1,4 +1,4 @@
-# Tracking App — Suivi de colis
+# Tracking App | Suivi de colis
 
 Socle d'application de suivi de colis : API Node.js/Express + frontend React (Vite).
 
@@ -23,7 +23,7 @@ tracking-app/
 
 ## Démarrage rapide (local)
 
-### Option A — sans Docker
+### Option A : sans Docker
 
 ```bash
 # Terminal 1 : backend (port 3001)
@@ -33,7 +33,7 @@ cd backend && npm install && npm run dev
 cd frontend && npm install && npm run dev
 ```
 
-### Option B — avec Docker
+### Option B : avec Docker
 
 ```bash
 docker compose up --build
@@ -42,13 +42,173 @@ docker compose up --build
 Ouvrir http://localhost:5173 puis tester avec les numéros de démo :
 `DEMO123456789` (en transit) ou `DEMO987654321` (livré).
 
+## Espace de suivi client
+
+La page `/account` permet d’enregistrer plusieurs numéros, de les nommer,
+rechercher et filtrer les colis enregistrés, puis de rafraîchir leur statut.
+Chaque colis peut être actualisé individuellement ou l’ensemble du carnet
+peut être vérifié en une seule action.
+Lorsque les critères de recherche masquent tous les colis, le carnet propose
+une réinitialisation directe des filtres.
+Ses indicateurs distinguent les colis en cours, livrés et ceux dont le suivi
+nécessite une vérification. Les colis épinglés restent en tête de liste et leur
+état est conservé dans les sauvegardes.
+Le sélecteur de langue français/anglais et la préférence de notifications
+navigateur sont également disponibles. Les tests du stockage client se lancent
+avec `cd frontend && npm test`.
+
+Sans compte, les suivis restent dans le stockage local du navigateur. Les clients
+peuvent aussi créer un compte Supabase Auth pour synchroniser leur carnet et leurs
+préférences entre appareils. Les données serveur sont protégées par les règles
+RLS du schéma `supabase/schema.sql`. Les notifications sont émises uniquement
+dans le navigateur lorsqu’un utilisateur actualise ses suivis ; aucun e-mail ou
+SMS n’est envoyé.
+
+## Administration locale
+
+Le panneau privé est disponible sur `/admin`. Il présente les indicateurs et le
+journal d’activité, permet d’activer ou de désactiver les connecteurs existants,
+de modifier les statuts des colis de démonstration et de gérer les comptes,
+leurs rôles et leurs mots de passe. Les rôles `admin`, `operator` et `viewer`
+ont des autorisations distinctes vérifiées par l’API.
+
+Pour le premier démarrage local, définir dans le terminal backend des variables
+propres à l’installation, puis lancer l’API :
+
+```powershell
+$env:ADMIN_USERNAME = "atlas-admin"
+$env:ADMIN_PASSWORD = "<mot-de-passe-unique-de-16-caracteres-ou-plus>"
+$env:ADMIN_ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+Set-Location backend
+npm run dev
+```
+
+Le compte bootstrap n’est créé que si aucun compte n’est encore enregistré.
+En local, les utilisateurs et l’état admin sont conservés dans
+`backend/data/admin-state.json`. En production Vercel, l’état partagé, les
+comptes administratifs et les données d’audit sont conservés dans la ligne
+`atlas_admin_state` de Supabase ; les sessions admin sont signées avec
+`ADMIN_SESSION_SECRET`, elles ne dépendent donc pas de la mémoire d’une fonction.
+Ne versionner aucun secret. En production, servir l’application sous HTTPS et
+configurer `ADMIN_ALLOWED_ORIGINS` avec l’origine exacte du site.
+
+Avec Docker Compose, fournir les mêmes variables à l’environnement hôte avant
+`docker compose up --build`. Le volume `backend-data` conserve l’état admin.
+Les sessions sont en mémoire et expirent après 30 minutes ou au redémarrage.
+Le stockage JSON est destiné à une instance locale unique, pas à plusieurs
+instances backend concurrentes.
+
+Les modifications d’état admin et les changements de statut de démonstration
+sont persistés dans Supabase lors du déploiement Vercel. Le registre de suivi
+reste limité aux connecteurs réellement intégrés : afficher un logo ne signifie
+pas qu’un service de suivi transporteur est connecté.
+
+Le seul transporteur fourni est le connecteur de démonstration. La structure
+d’adaptateurs permet d’ajouter des transporteurs, mais le suivi réel nécessite
+un contrat, des accès API et une configuration serveur propres à chaque
+transporteur. Aucune clé secrète ne doit être placée dans le frontend.
+
+La fiche de suivi propose aussi une progression en quatre étapes, la copie du
+numéro ou du lien, le partage natif quand le navigateur le permet et une version
+adaptée à l’impression. Le carnet client exporte une sauvegarde JSON versionnée ;
+son import fusionne les colis existants et valide le fichier avant toute écriture.
+Chaque ligne du carnet permet aussi de copier directement le numéro de suivi.
+
+Le carnet peut aussi exporter un rapport CSV UTF-8 adapté aux tableurs et
+effacer les suivis locaux après confirmation. Le rapport protège les cellules
+CSV et neutralise les préfixes interprétés comme des formules. Les noms de pays
+sont affichés selon la langue choisie lorsque les données locales le permettent.
+
+La page d’accueil conserve séparément jusqu’à huit numéros consultés avec succès
+dans l’historique local du navigateur. Les entrées peuvent être supprimées
+individuellement ou effacées après confirmation. Cet historique est distinct du
+carnet des colis enregistrés et n’est pas inclus dans la sauvegarde JSON.
+
+L’espace client peut actualiser automatiquement les colis toutes les 5, 15 ou
+30 minutes si l’utilisateur l’active. L’option est désactivée par défaut, ne
+fonctionne que tant que l’onglet Atlas reste ouvert et visible, et ses requêtes
+sont ignorées si une actualisation est déjà en cours. Les anciens réglages sont
+compatibles et gardent l’actualisation automatique désactivée.
+
+Les étapes du suivi sont triées par leur horodatage réel, même si un connecteur
+les renvoie dans un autre ordre. Chaque colis du carnet présente aussi le dernier
+scan connu, son lieu et son heure locale lorsque ces données sont disponibles,
+ainsi que la dernière vérification réussie par Atlas.
+
+Le globe animé de la fiche de suivi place les repères de départ et d’arrivée
+selon les coordonnées fournies par le transporteur, ou selon une position de
+ville connue. À défaut, il utilise un repère indicatif du pays issu des données
+publiques Natural Earth ; cette approximation est signalée dans l’interface.
+Le globe se manipule à la souris ou au toucher, possède des commandes de
+rotation et pause, et respecte la préférence de réduction des mouvements.
+Les positions indicatives des pays sont fournies par les points de label
+Natural Earth, jeu de données public domaine public :
+[Natural Earth, Admin 0 Countries](https://github.com/nvkelso/natural-earth-vector).
+
+## Carte, documents et assistance
+
+La fiche de suivi peut afficher le globe ou une carte zoomable avec imagerie
+satellite Esri World Imagery, sans clé cartographique. L’attribution Esri reste
+visible conformément aux conditions du fournisseur. L’administrateur peut
+déplacer le repère approximatif d’un colis depuis son éditeur carte/globe.
+
+L’administrateur peut joindre un PDF, JPEG, PNG ou WebP de 10 Mo maximum à un
+colis. En production, l’envoi passe par une URL signée Supabase Storage et les
+octets sont vérifiés côté serveur. Les fichiers restent privés jusqu’à leur
+publication explicite ; les liens de lecture sont signés et temporaires.
+L’installation locale sans Supabase utilise le stockage disque du backend.
+
+Chaque fiche de suivi propose aussi un chat associé à son numéro. Le client
+reçoit un jeton d’accès aléatoire privé, conservé dans la session de l’onglet ;
+le serveur n’enregistre que son empreinte. Les opérateurs et administrateurs
+connectés peuvent consulter et répondre aux conversations dans `/admin`.
+Les messages et conversations sont conservés dans le fichier d’état admin.
+Cette solution convient à une instance locale unique, sans synchronisation
+entre appareils ni fournisseur de chat externe.
+
+## Déploiement Vercel et Supabase
+
+Importer le dépôt dans Vercel depuis la racine. Le fichier `vercel.json` construit
+le frontend et expose l’API serverless sous `/api`. Créer un projet Supabase,
+exécuter `supabase/schema.sql` dans l’éditeur SQL, puis définir ces variables
+dans les réglages Vercel :
+
+| Variable | Emplacement | Usage |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | Build | URL du projet, publique |
+| `VITE_SUPABASE_ANON_KEY` | Build | Clé publique soumise aux règles RLS |
+| `SUPABASE_URL` | Runtime | URL du projet côté API |
+| `SUPABASE_SERVICE_ROLE_KEY` | Runtime uniquement | Accès serveur privé, ne jamais exposer au navigateur |
+| `ADMIN_USERNAME` | Runtime | Identifiant du compte admin bootstrap |
+| `ADMIN_PASSWORD` | Runtime | Mot de passe bootstrap d’au moins 16 caractères |
+| `ADMIN_SESSION_SECRET` | Runtime | Secret aléatoire long pour signer les sessions |
+| `ADMIN_ALLOWED_ORIGINS` | Runtime | Origine HTTPS exacte du site Vercel |
+
+`ADMIN_USERNAME` et `ADMIN_PASSWORD` ne sont utilisés qu’à la première
+initialisation d’un état admin vide. Les paramètres d’URL de redirection
+autorisé de Supabase Auth doivent inclure le domaine de production et les
+domaines Preview voulus. Après configuration, redéployer pour intégrer les
+variables `VITE_` au frontend. Ne jamais utiliser la clé `service_role` dans
+une variable `VITE_`.
+
 ## API
 
 | Méthode | Route                | Description                                  |
 | ------- | -------------------- | -------------------------------------------- |
 | GET     | `/api/track/:number` | Suivi d'un colis (shipment + événements)     |
 | GET     | `/api/carriers`      | Liste des transporteurs intégrés             |
+| POST    | `/api/support/conversations` | Ouvrir une conversation privée liée au colis |
+| GET     | `/api/support/conversations/:id` | Lire la conversation avec son jeton privé |
+| POST    | `/api/support/conversations/:id/messages` | Envoyer un message avec son jeton privé |
 | GET     | `/health`            | Healthcheck (utilisé par Railway)            |
+
+Les routes admin sont protégées par une session cookie HTTP-only, une vérification
+CSRF sur les modifications et des contrôles de rôle côté serveur. Elles incluent
+`/api/admin/status`, `/login`, `/session`, `/logout`, `/overview`, `/users`,
+`/carriers/:code`, `/shipments/:number`, `/shipments/:number/attachments`,
+`/attachments/:id`, `/conversations`, `/conversations/:id` et `/audit`.
+Les tests backend se lancent avec
+`cd backend && npm test`.
 
 Réponse de `/api/track/:number` :
 

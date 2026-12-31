@@ -11,3 +11,17 @@ export async function fetchTracking(trackingNumber) {
   }
   return data
 }
+
+export async function fetchCarriers() {
+  const response = await fetch(`${API_BASE}/api/carriers`)
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Impossible de charger la liste des transporteurs.')
+    error.status = response.status
+    throw error
+  }
+  if (!Array.isArray(data?.carriers)) {
+    throw new Error('La réponse des transporteurs est invalide.')
+  }
+  return data.carriers
+}

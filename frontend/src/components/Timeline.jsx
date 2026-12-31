@@ -1,3 +1,4 @@
+import { sortTrackingEvents } from '../utils/trackingEvents.js'
 import './Timeline.css'
 
 function formatPlace(place) {
@@ -6,19 +7,19 @@ function formatPlace(place) {
   return [place.city, place.country].filter(Boolean).join(', ')
 }
 
-function formatDate(timestamp) {
-  return new Date(timestamp).toLocaleString('fr-FR', {
+function formatDate(timestamp, language) {
+  return new Date(timestamp).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', {
     dateStyle: 'long',
     timeStyle: 'short',
   })
 }
 
-export default function Timeline({ events }) {
+export default function Timeline({ events, language = 'fr', emptyLabel = 'Aucun événement de suivi pour le moment.' }) {
   if (!events?.length) {
-    return <p className="timeline-empty">Aucun événement de suivi pour le moment.</p>
+    return <p className="timeline-empty">{emptyLabel}</p>
   }
 
-  const ordered = [...events].reverse()
+  const ordered = sortTrackingEvents(events)
 
   return (
     <ol className="timeline">
@@ -31,7 +32,7 @@ export default function Timeline({ events }) {
           <div className="timeline-content">
             <p className="timeline-description">{event.statusDescription}</p>
             <p className="timeline-meta">
-              {formatDate(event.timestamp)}
+              {formatDate(event.timestamp, language)}
               {formatPlace(event.location) && ` · ${formatPlace(event.location)}`}
             </p>
           </div>

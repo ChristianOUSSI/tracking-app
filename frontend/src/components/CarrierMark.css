@@ -1,0 +1,113 @@
+.carrier-mark {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d5ddd4;
+  border-radius: 50%;
+  background: #f0f4ef;
+  color: var(--green);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 90%), 0 3px 7px rgb(36 45 39 / 7%);
+}
+
+.carrier-mark svg {
+  width: 27px;
+  height: 27px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.carrier-mark-brand {
+  border: 0;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: none;
+  gap: 5px;
+  grid-auto-flow: column;
+  grid-template-columns: auto auto;
+}
+
+.carrier-mark-brand svg {
+  width: 23px;
+  height: 23px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.carrier-brand-name {
+  color: #27394b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.carrier-mark-wordmark {
+  width: 100%;
+  min-height: 48px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #233d56;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-align: center;
+}
+
+.carrier-mark-wordmark[data-carrier='colissimo'],
+.carrier-mark-wordmark[data-carrier='la-poste'] {
+  color: #174e8c;
+}
+
+.carrier-mark-wordmark[data-carrier='campost'],
+.carrier-mark-wordmark[data-carrier='australia-post'] {
+  color: #b94d2b;
+}
+
+.carrier-mark-wordmark[data-carrier='chronopost'],
+.carrier-mark-wordmark[data-carrier='royal-mail'],
+.carrier-mark-wordmark[data-carrier='japan-post'] {
+  color: #263d75;
+}
+
+.carrier-mark-wordmark[data-carrier='gls'] {
+  color: #1c713e;
+}
+
+.carrier-mark-wordmark[data-carrier='tnt'],
+.carrier-mark-wordmark[data-carrier='canada-post'] {
+  color: #bd3b2e;
+}
+
+.carrier-mark-wordmark[data-carrier='aramex'],
+.carrier-mark-wordmark[data-carrier='china-post'] {
+  color: #a52c3b;
+}
+
+.carrier-mark-wordmark[data-carrier='royal-mail'] span,
+.carrier-mark-wordmark[data-carrier='canada-post'] span,
+.carrier-mark-wordmark[data-carrier='australia-post'] span {
+  max-width: 90px;
+  font-size: 10px;
+  line-height: 1.15;
+}
+
+.carrier-list .carrier-mark-brand {
+  width: 100%;
+  min-height: 48px;
+  height: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+
+.carrier-list .carrier-mark-brand svg {
+  width: 24px;
+  height: 24px;
+}
