@@ -615,7 +615,7 @@ export default function AccountPage() {
       <main className="account-main">
         <section className="account-intro">
           <div>
-            <p className="eyebrow"><span className="eyebrow-line" /> {t.accountEyebrow}</p>
+            <p className="eyebrow">{t.accountEyebrow}</p>
             <h1>{t.accountTitle}</h1>
             <p className="account-description">{t.accountDescription}</p>
           </div>

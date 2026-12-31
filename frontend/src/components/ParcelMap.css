@@ -27,6 +27,11 @@
   font-size: 11px;
 }
 
+.parcel-map-toolbar select:focus-visible {
+  outline: 2px solid var(--ochre);
+  outline-offset: 2px;
+}
+
 .parcel-map-canvas {
   width: 100%;
   height: 330px;

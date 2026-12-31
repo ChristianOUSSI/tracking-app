@@ -173,7 +173,7 @@ export default function ResultsPage() {
 
       <main className="results">
         <div className="results-heading">
-          <p className="eyebrow"><span className="eyebrow-line" /> {t.resultEyebrow}</p>
+          <p className="eyebrow">{t.resultEyebrow}</p>
           <h1>{t.resultTitle}</h1>
           <p className="tracking-number">
             {t.reference} <span>{number}</span>

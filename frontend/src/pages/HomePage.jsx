@@ -53,7 +53,7 @@ export default function HomePage() {
       <main>
         <section className="hero-section">
           <div className="hero-copy">
-            <p className="eyebrow"><span className="eyebrow-line" /> {t.homeEyebrow}</p>
+            <p className="eyebrow">{t.homeEyebrow}</p>
             <h1>{t.homeTitleFirst}<br />{t.homeTitleSecond}</h1>
             <p className="hero-description">
               {t.homeDescription}

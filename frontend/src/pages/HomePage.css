@@ -84,12 +84,6 @@
   letter-spacing: 0.14em;
 }
 
-.eyebrow-line {
-  width: 24px;
-  height: 1px;
-  background: var(--ochre);
-}
-
 .hero-copy h1 {
   max-width: 650px;
   margin: 0;

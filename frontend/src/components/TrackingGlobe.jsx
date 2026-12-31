@@ -134,6 +134,7 @@ export default function TrackingGlobe({
   const [dragging, setDragging] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [viewMode, setViewMode] = useState('globe')
+  const [mapLayerType, setMapLayerType] = useState('satellite')
   const dragStart = useRef(null)
   const locationDrag = useRef(false)
   const svgRef = useRef(null)
@@ -263,6 +264,8 @@ export default function TrackingGlobe({
             origin={originPoint}
             destination={destinationPoint}
             position={currentPoint}
+            layerType={mapLayerType}
+            onLayerTypeChange={setMapLayerType}
             editable={editable}
             onPositionChange={onPositionChange}
           />

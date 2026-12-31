@@ -147,10 +147,13 @@ Natural Earth, jeu de données public domaine public :
 
 ## Carte, documents et assistance
 
-La fiche de suivi peut afficher le globe ou une carte zoomable avec imagerie
-satellite Esri World Imagery, sans clé cartographique. L’attribution Esri reste
-visible conformément aux conditions du fournisseur. L’administrateur peut
-déplacer le repère approximatif d’un colis depuis son éditeur carte/globe.
+La fiche de suivi peut afficher le globe animé ou une carte zoomable avec
+imagerie satellite Esri World Imagery, sans clé cartographique. L’attribution
+Esri reste visible conformément aux conditions du fournisseur. Des styles
+Mapbox et Google Maps sont proposés lorsqu’une clé publique correspondante est
+configurée. Restreindre ces clés aux domaines autorisés dans les consoles des
+fournisseurs. L’administrateur peut déplacer le repère approximatif d’un colis
+depuis son éditeur globe/carte.
 
 L’administrateur peut joindre un PDF, JPEG, PNG ou WebP de 10 Mo maximum à un
 colis. En production, l’envoi passe par une URL signée Supabase Storage et les
@@ -183,13 +186,18 @@ dans les réglages Vercel :
 | `ADMIN_PASSWORD` | Runtime | Mot de passe bootstrap d’au moins 16 caractères |
 | `ADMIN_SESSION_SECRET` | Runtime | Secret aléatoire long pour signer les sessions |
 | `ADMIN_ALLOWED_ORIGINS` | Runtime | Origine HTTPS exacte du site Vercel |
+| `VITE_MAPBOX_TOKEN` | Build, facultatif | Active les fonds Mapbox dans le sélecteur |
+| `VITE_GOOGLE_MAPS_API_KEY` | Build, facultatif | Active les fonds Google Maps |
 
 `ADMIN_USERNAME` et `ADMIN_PASSWORD` ne sont utilisés qu’à la première
 initialisation d’un état admin vide. Les paramètres d’URL de redirection
 autorisé de Supabase Auth doivent inclure le domaine de production et les
 domaines Preview voulus. Après configuration, redéployer pour intégrer les
 variables `VITE_` au frontend. Ne jamais utiliser la clé `service_role` dans
-une variable `VITE_`.
+une variable `VITE_`. Les seuls numéros qui produisent actuellement un historique de suivi
+dans Atlas sont ceux pris en charge par un adaptateur activé. Les autres numéros
+peuvent être saisis, mais leurs événements exigent un accès de suivi auprès du
+transporteur correspondant ; un logo de transporteur n’active pas cet accès.
 
 ## API
 

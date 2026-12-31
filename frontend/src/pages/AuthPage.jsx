@@ -87,7 +87,7 @@ export default function AuthPage({ mode }) {
       <main className="auth-main">
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-card-intro">
-            <p className="eyebrow"><span className="eyebrow-line" /> {t.authEyebrow}</p>
+            <p className="eyebrow">{t.authEyebrow}</p>
             <h1 id="auth-title">{title}</h1>
             <p>
               {isPasswordUpdate
