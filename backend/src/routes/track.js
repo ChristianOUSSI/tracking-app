@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { AdminStoreError } from '../admin/adminStore.js';
 import { getAdapterForTrackingNumber, listCarriers } from '../carriers/registry.js';
+import { getShipmentStatusFromEvents } from '../data/store.js';
 import {
   ATTACHMENT_DIRECTORY,
   createSignedAttachmentUrl,
@@ -183,14 +184,19 @@ export function createTrackingRouter({
       }
 
       const override = adminStore.getShipmentOverride(trackingNumber);
+      const events = override?.events || result.events;
+      const shipment = {
+        ...result.shipment,
+        ...(override ? { currentStatus: override.currentStatus } : {}),
+      };
       res.json({
         carrier: { code: adapter.code, name: adapter.name },
         shipment: {
-          ...result.shipment,
-          ...(override ? { currentStatus: override.currentStatus } : {}),
+          ...shipment,
+          currentStatus: getShipmentStatusFromEvents(shipment, events),
           currentPosition: adminStore.getShipmentLocation(trackingNumber),
         },
-        events: override?.events || result.events,
+        events,
         attachments: adminStore.listShipmentAttachments(trackingNumber, true).map((attachment) => ({
           id: attachment.id,
           fileName: attachment.fileName,

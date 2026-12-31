@@ -90,7 +90,9 @@ export default function AuthPage({ mode }) {
             <p className="eyebrow">{t.authEyebrow}</p>
             <h1 id="auth-title">{title}</h1>
             <p>
-              {isPasswordUpdate
+              {!configured
+                ? t.authLocalModeDescription
+                : isPasswordUpdate
                 ? t.authUpdatePasswordDescription
                 : isSignup
                   ? t.authSignUpDescription
@@ -101,7 +103,10 @@ export default function AuthPage({ mode }) {
           </div>
 
           {!configured ? (
-            <p className="auth-feedback auth-feedback-error" role="alert">{t.authNotConfigured}</p>
+            <div className="auth-feedback auth-local-mode" role="status">
+              <strong>{t.authLocalModeTitle}</strong>
+              <Link to="/account">{t.authContinueWithoutAccount}</Link>
+            </div>
           ) : user && !loading && !isPasswordUpdate ? (
             <div className="auth-feedback" role="status">
               <p>{t.authAlreadySignedIn}</p>
@@ -166,12 +171,14 @@ export default function AuthPage({ mode }) {
           {error && <p className="auth-feedback auth-feedback-error" role="alert">{error}</p>}
           {notice && <p className="auth-feedback" role="status">{notice}</p>}
 
-          <nav className="auth-links" aria-label={t.authNavigation}>
-            {mode !== 'login' && <Link to="/login">{t.authSignInLink}</Link>}
-            {mode !== 'signup' && <Link to="/signup">{t.authSignUpLink}</Link>}
-            {!isRecovery && <Link to="/forgot-password">{t.authForgotPassword}</Link>}
-          </nav>
-          <p className="auth-privacy-note">{t.authPrivacyNote}</p>
+          {configured && (
+            <nav className="auth-links" aria-label={t.authNavigation}>
+              {mode !== 'login' && <Link to="/login">{t.authSignInLink}</Link>}
+              {mode !== 'signup' && <Link to="/signup">{t.authSignUpLink}</Link>}
+              {!isRecovery && <Link to="/forgot-password">{t.authForgotPassword}</Link>}
+            </nav>
+          )}
+          {configured && <p className="auth-privacy-note">{t.authPrivacyNote}</p>}
         </section>
       </main>
       <footer className="site-footer">

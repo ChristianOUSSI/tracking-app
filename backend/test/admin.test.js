@@ -265,9 +265,13 @@ test('admin API enforces origin, CSRF, roles, and audits shipment status edits',
     body: JSON.stringify({ status: 'DELIVERED', statusDescription: 'Colis remis au destinataire' }),
   });
   assert.equal(updated.status, 200);
-  assert.equal((await updated.json()).shipment.currentStatus, 'DELIVERED');
+  const updatedShipment = (await updated.json()).shipment;
+  assert.equal(updatedShipment.currentStatus, 'DELIVERED');
+  assert.equal(updatedShipment.events.at(-1).status, updatedShipment.currentStatus);
   const publicTracking = await fetch(`${baseUrl}/api/track/DEMO123456789`);
-  assert.equal((await publicTracking.json()).shipment.currentStatus, 'DELIVERED');
+  const publicTrackingData = await publicTracking.json();
+  assert.equal(publicTrackingData.shipment.currentStatus, 'DELIVERED');
+  assert.equal(publicTrackingData.events.at(-1).status, publicTrackingData.shipment.currentStatus);
 
   const createdViewer = await fetch(`${baseUrl}/api/admin/users`, {
     method: 'POST',

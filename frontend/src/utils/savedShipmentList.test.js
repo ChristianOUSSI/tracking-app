@@ -45,6 +45,20 @@ test('sorts tracking references naturally and newest saved parcel first by defau
   assert.equal(getShipmentStatus(shipments[0]), 'DELIVERED')
 })
 
+test('uses the newest tracking event when a saved shipment status is stale', () => {
+  const record = {
+    currentStatus: 'IN_TRANSIT',
+    result: {
+      shipment: { currentStatus: 'IN_TRANSIT' },
+      events: [
+        { status: 'IN_TRANSIT', timestamp: '2026-08-12T10:00:00Z' },
+        { status: 'DELIVERED', timestamp: '2026-08-13T10:00:00Z' },
+      ],
+    },
+  }
+  assert.equal(getShipmentStatus(record), 'DELIVERED')
+})
+
 test('keeps pinned parcels ahead of other parcels for every sort order', () => {
   const pinned = { ...shipments[2], trackingNumber: 'DEMO1', pinned: true }
   const records = [...shipments, pinned]

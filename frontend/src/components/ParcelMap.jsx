@@ -47,12 +47,30 @@ function getTileConfiguration(layer) {
 }
 
 function createLeafletMarkerIcon(kind) {
+  const markerContent = {
+    origin: '<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C10.7 2 3 9.5 3 18.7c0 12.5 17 27.1 17 27.1s17-14.6 17-27.1C37 9.5 29.3 2 20 2Z" fill="#355B49" stroke="#fff" stroke-width="2.5"/><circle cx="20" cy="19" r="7" fill="#fff"/><path d="m17 19 2 2 4-5" fill="none" stroke="#355B49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    destination: '<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C10.7 2 3 9.5 3 18.7c0 12.5 17 27.1 17 27.1s17-14.6 17-27.1C37 9.5 29.3 2 20 2Z" fill="#B27C45" stroke="#fff" stroke-width="2.5"/><circle cx="20" cy="19" r="8" fill="#fff"/><path d="M20 13v12m-5-7h10" stroke="#B27C45" stroke-width="2" stroke-linecap="round"/></svg>',
+    parcel: '<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2C10.7 2 3 9.5 3 18.7c0 12.5 17 27.1 17 27.1s17-14.6 17-27.1C37 9.5 29.3 2 20 2Z" fill="#A3543B" stroke="#fff" stroke-width="2.5"/><path d="m20 10 8 4.3v9.2l-8 4.3-8-4.3v-9.2l8-4.3Z" fill="#fff"/><path d="m12 14.3 8 4.4 8-4.4M20 18.7v9.1m-4-11.3 8 4.4" fill="none" stroke="#A3543B" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  }[kind]
   return L.divIcon({
     className: `parcel-map-marker parcel-map-marker-${kind}`,
-    html: '<span></span>',
-    iconSize: [20, 20],
-    iconAnchor: [10, 10],
+    html: markerContent,
+    iconSize: [40, 48],
+    iconAnchor: [20, 46],
   })
+}
+
+function createGoogleMarkerIcon(kind, googleMaps) {
+  const fill = { origin: '#355B49', destination: '#B27C45', parcel: '#A3543B' }[kind]
+  const inner = kind === 'parcel'
+    ? '<path d="m20 11 8 4v9l-8 4-8-4v-9l8-4Z" fill="white"/><path d="m12 15 8 4 8-4m-8 4v9" fill="none" stroke="#A3543B" stroke-width="1.5"/>'
+    : `<circle cx="20" cy="19" r="8" fill="white"/><text x="20" y="23" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="${fill}">${kind === 'origin' ? 'A' : 'B'}</text>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="48" viewBox="0 0 40 48"><path d="M20 2C10.7 2 3 9.5 3 18.7c0 12.5 17 27.1 17 27.1s17-14.6 17-27.1C37 9.5 29.3 2 20 2Z" fill="${fill}" stroke="white" stroke-width="2.5"/>${inner}</svg>`
+  return {
+    url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+    scaledSize: new googleMaps.Size(40, 48),
+    anchor: new googleMaps.Point(20, 46),
+  }
 }
 
 export default function ParcelMap({
@@ -128,7 +146,7 @@ export default function ParcelMap({
             map,
             position: { lat: point.latitude, lng: point.longitude },
             title: index === 0 ? t.origin : t.destination,
-            label: index === 0 ? 'A' : 'B',
+            icon: createGoogleMarkerIcon(index === 0 ? 'origin' : 'destination', googleMaps),
           }))
         })
         if (validPosition(position)) {
@@ -136,7 +154,7 @@ export default function ParcelMap({
             map,
             position: { lat: position.latitude, lng: position.longitude },
             title: t.parcelPosition,
-            label: '•',
+            icon: createGoogleMarkerIcon('parcel', googleMaps),
             draggable: editable,
           })
           markers.push(currentMarker)

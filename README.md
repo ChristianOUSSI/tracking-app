@@ -72,16 +72,18 @@ de modifier les statuts des colis de démonstration et de gérer les comptes,
 leurs rôles et leurs mots de passe. Les rôles `admin`, `operator` et `viewer`
 ont des autorisations distinctes vérifiées par l’API.
 
-Pour le premier démarrage local, définir dans le terminal backend des variables
-propres à l’installation, puis lancer l’API :
+Pour un premier démarrage local, copier `backend/.env.example` vers
+`backend/.env.local`, remplacer `ADMIN_PASSWORD` par un mot de passe unique
+d’au moins 16 caractères, puis lancer l’API :
 
 ```powershell
-$env:ADMIN_USERNAME = "atlas-admin"
-$env:ADMIN_PASSWORD = "<mot-de-passe-unique-de-16-caracteres-ou-plus>"
-$env:ADMIN_ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
-Set-Location backend
-npm run dev
+Copy-Item backend\.env.example backend\.env.local
+npm.cmd --prefix backend run dev
 ```
+
+Le fichier `.env.local` est ignoré par Git. Ne pas le partager. L’API charge
+automatiquement ses paramètres au démarrage ; utilisez le mot de passe défini
+dans ce fichier pour vous connecter à `/admin`.
 
 Le compte bootstrap n’est créé que si aucun compte n’est encore enregistré.
 En local, les utilisateurs et l’état admin sont conservés dans
@@ -103,10 +105,17 @@ sont persistés dans Supabase lors du déploiement Vercel. Le registre de suivi
 reste limité aux connecteurs réellement intégrés : afficher un logo ne signifie
 pas qu’un service de suivi transporteur est connecté.
 
-Le seul transporteur fourni est le connecteur de démonstration. La structure
-d’adaptateurs permet d’ajouter des transporteurs, mais le suivi réel nécessite
-un contrat, des accès API et une configuration serveur propres à chaque
-transporteur. Aucune clé secrète ne doit être placée dans le frontend.
+Le seul adaptateur de suivi fourni est celui de démonstration. Le catalogue
+visuel présente les marques internationales prises en charge par l’interface,
+mais leur logo ne signifie pas que leurs événements sont connectés. L’API
+réelle de chaque transporteur nécessite des accès et une intégration serveur
+propres à ce fournisseur. Aucune clé secrète ne doit être placée dans le
+frontend. Le statut affiché est aligné sur l’événement horodaté le plus récent ;
+les changements de statut admin ajoutent un nouvel événement au parcours.
+Les logos transporteurs affichés dans le carnet, la fiche de suivi et l’admin
+sont fournis comme fichiers locaux sous `frontend/public/carriers`. Les sources
+et informations d’attribution sont recensées dans
+[`frontend/public/carriers/ATTRIBUTION.txt`](frontend/public/carriers/ATTRIBUTION.txt).
 
 La fiche de suivi propose aussi une progression en quatre étapes, la copie du
 numéro ou du lien, le partage natif quand le navigateur le permet et une version

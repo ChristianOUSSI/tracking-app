@@ -356,13 +356,19 @@ export function createAdminRouter({
     const statusDescription = typeof req.body?.statusDescription === 'string' && req.body.statusDescription.trim()
       ? req.body.statusDescription.trim().slice(0, 160)
       : `Statut défini depuis le panneau admin : ${status}`;
+    const shipmentEvents = getEventsForShipment(number);
+    const latestEventTime = Date.parse(shipmentEvents[shipmentEvents.length - 1]?.timestamp);
+    const eventTimestamp = new Date(Math.max(
+      Date.now(),
+      Number.isFinite(latestEventTime) ? latestEventTime + 1 : 0,
+    )).toISOString();
     const override = {
       currentStatus: status,
       events: [
-        ...getEventsForShipment(number),
+        ...shipmentEvents,
         createTrackingEvent({
           shipmentId: number,
-          timestamp: new Date().toISOString(),
+          timestamp: eventTimestamp,
           location: null,
           statusDescription,
           status,

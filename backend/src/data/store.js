@@ -103,6 +103,13 @@ export function getEventsForShipment(trackingNumber) {
   );
 }
 
+export function getShipmentStatusFromEvents(shipment, events) {
+  const latestEvent = [...(events || [])]
+    .filter((event) => event?.status && Number.isFinite(Date.parse(event.timestamp)))
+    .sort((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp))[0];
+  return latestEvent?.status || shipment?.currentStatus || null;
+}
+
 export function listShipments() {
   return [...shipments.values()].map((shipment) => ({
     ...shipment,
@@ -132,10 +139,17 @@ export function updateShipmentStatus(trackingNumber, status, statusDescription) 
 export function applyShipmentOverride(trackingNumber, override) {
   const shipment = shipments.get(trackingNumber);
   if (!shipment || !override) return null;
-  const updated = { ...shipment, currentStatus: override.currentStatus };
+  const events = Array.isArray(override.events)
+    ? override.events.map((event) => ({ ...event }))
+    : getEventsForShipment(trackingNumber);
+  const updated = {
+    ...shipment,
+    currentStatus: getShipmentStatusFromEvents(
+      { ...shipment, currentStatus: override.currentStatus },
+      events,
+    ),
+  };
   shipments.set(trackingNumber, updated);
-  if (Array.isArray(override.events)) {
-    eventsByShipment.set(trackingNumber, override.events.map((event) => ({ ...event })));
-  }
+  eventsByShipment.set(trackingNumber, events);
   return { ...updated, events: getEventsForShipment(trackingNumber) };
 }

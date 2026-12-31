@@ -37,6 +37,26 @@
   stroke: none;
 }
 
+.carrier-mark-image {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+}
+
+.carrier-mark-image img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.carrier-mark-image-named {
+  grid-auto-flow: column;
+  grid-template-columns: auto auto;
+  gap: 5px;
+}
+
 .carrier-brand-name {
   color: #27394b;
   font-size: 10px;
@@ -91,6 +111,51 @@
   color: #a52c3b;
 }
 
+.carrier-mark-wordmark[data-carrier='inpost'],
+.carrier-mark-wordmark[data-carrier='sf-express'],
+.carrier-mark-wordmark[data-carrier='speedaf'] {
+  color: #d54b35;
+}
+
+.carrier-mark-wordmark[data-carrier='postnl'],
+.carrier-mark-wordmark[data-carrier='nz-post'] {
+  color: #df642b;
+}
+
+.carrier-mark-wordmark[data-carrier='correos'],
+.carrier-mark-wordmark[data-carrier='poczta-polska'] {
+  color: #d89c22;
+}
+
+.carrier-mark-wordmark[data-carrier='poste-italiane'],
+.carrier-mark-wordmark[data-carrier='singapore-post'] {
+  color: #c53742;
+}
+
+.carrier-mark-wordmark[data-carrier='emirates-post'] {
+  color: #27705b;
+}
+
+.carrier-mark-wordmark[data-carrier='swiss-post'] {
+  color: #ce3632;
+}
+
+.carrier-mark-wordmark[data-carrier='evri'],
+.carrier-mark-wordmark[data-carrier='yunexpress'] {
+  color: #683a87;
+}
+
+.carrier-mark-wordmark[data-carrier='postnl'] span,
+.carrier-mark-wordmark[data-carrier='poste-italiane'] span,
+.carrier-mark-wordmark[data-carrier='singapore-post'] span,
+.carrier-mark-wordmark[data-carrier='poczta-polska'] span,
+.carrier-mark-wordmark[data-carrier='emirates-post'] span,
+.carrier-mark-wordmark[data-carrier='swiss-post'] span {
+  max-width: 90px;
+  font-size: 10px;
+  line-height: 1.15;
+}
+
 .carrier-mark-wordmark[data-carrier='royal-mail'] span,
 .carrier-mark-wordmark[data-carrier='canada-post'] span,
 .carrier-mark-wordmark[data-carrier='australia-post'] span {
@@ -110,4 +175,32 @@
 .carrier-list .carrier-mark-brand svg {
   width: 24px;
   height: 24px;
+}
+
+.carrier-list .carrier-mark-image {
+  width: 100%;
+  min-height: 48px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.carrier-list .carrier-mark-image img {
+  max-width: 100px;
+  max-height: 42px;
+  width: auto;
+  height: auto;
+}
+
+.carrier-list .carrier-mark-image-named img {
+  max-width: 28px;
+  max-height: 28px;
+}
+
+.carrier-list .carrier-mark-image-named .carrier-brand-name {
+  max-width: 90px;
+  font-size: 10px;
+  line-height: 1.15;
+  white-space: normal;
 }

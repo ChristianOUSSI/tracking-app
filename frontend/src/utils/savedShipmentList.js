@@ -16,7 +16,8 @@ function compareDates(firstValue, secondValue) {
 }
 
 export function getShipmentStatus(record) {
-  return record.result?.shipment?.currentStatus || record.currentStatus || null
+  const latestEvent = getLatestTrackingEvent(record.result?.events)
+  return latestEvent?.status || record.result?.shipment?.currentStatus || record.currentStatus || null
 }
 
 export function sortSavedShipments(records, sortBy = 'recent', locale = 'fr-FR') {

@@ -979,7 +979,11 @@ export default function AccountPage() {
               {CARRIER_CATALOG.map((carrier) => {
                 return (
                   <li key={carrier.code} title={carrier.name}>
-                    <CarrierMark code={carrier.code} name={carrier.name} />
+                    <CarrierMark
+                      code={carrier.code}
+                      name={carrier.name}
+                      showName={carrier.logoHasWordmark === false || !carrier.logoSrc}
+                    />
                   </li>
                 )
               })}
@@ -987,7 +991,7 @@ export default function AccountPage() {
                 .filter((carrier) => carrier.code !== 'demo' && !CARRIER_CATALOG.some((brand) => brand.code === carrier.code))
                 .map((carrier) => (
                   <li key={carrier.code} title={carrier.name}>
-                    <CarrierMark code={carrier.code} name={carrier.name} />
+                    <CarrierMark code={carrier.code} name={carrier.name} showName />
                   </li>
                 ))}
             </ul>

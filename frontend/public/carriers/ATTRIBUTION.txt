@@ -1,0 +1,26 @@
+Carrier brand marks and attribution
+
+These unmodified marks identify the carriers supported by Atlas. They do not
+imply a commercial relationship or live tracking integration. Trademarks and
+other rights remain with their respective owners.
+
+Wikimedia Commons assets (see each source page for its specific license):
+FedEx Corporation - 2016 Logo.svg, DHL Logo.svg, DPD logo (2015).svg,
+Deutsche Post.svg, Logo Chronopost.svg, TNT Logo 2016.svg, Aramex logo.svg,
+Royal Mail logo.svg, Japan Post Logo (Large).svg, Australia Post logo.svg,
+La Poste Logo.svg, InPost logo.svg, PostNL logo outline.svg,
+Logo Correos 2019.svg, Singapore Post Logo.svg, Poczta Polska.svg,
+NZ Post logo.png (CC0), Swiss Post logo 2023.svg.
+
+Simple Icons (CC0-1.0): UPS, USPS, Hermes.
+
+Other bundled assets:
+Colissimo: https://cdn.worldvectorlogo.com/logos/colissimo-2.svg
+CamPost: https://campost.cm/wp-content/uploads/2023/10/favicon-5.png
+GLS favicon, Emirates Post favicon, Evri favicon, Poste Italiane favicon and
+Speedaf favicon were retrieved through Google's favicon service for their
+respective official domains.
+Canada Post: https://www.canadapost-postescanada.ca/cpc/assets/cpc/img/logos/cpc-main-logo.svg
+China Post: https://www.chinapost.com.cn/res/ChinaPostJT/structure/200568120.png
+SF Express: https://www-static.sf-express.com/ssr2_green/_next/static/media/ic-black-logo.c86816fe.png
+YunExpress: https://psyt-image.yunexpress.com/images-en/images/logo.webp

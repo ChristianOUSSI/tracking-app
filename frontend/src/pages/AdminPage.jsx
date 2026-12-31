@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../authContext.js'
+import CarrierMark from '../components/CarrierMark.jsx'
 import SiteHeader from '../components/SiteHeader.jsx'
 import TrackingGlobe from '../components/TrackingGlobe.jsx'
 import { useLocale } from '../localeContext.js'
@@ -848,7 +849,9 @@ export default function AdminPage() {
                   <div className="admin-carrier-list">
                     {overview.carriers.map((carrier) => (
                       <article className="admin-carrier-card" key={carrier.code}>
-                        <span className="admin-carrier-mark" aria-hidden="true">A</span>
+                        <span className="admin-carrier-mark">
+                          <CarrierMark code={carrier.code} name={carrier.name} />
+                        </span>
                         <div><strong>{carrier.name}</strong><span>{carrier.enabled ? t.adminCarrierEnabled : t.adminCarrierDisabled}</span></div>
                         <span className="admin-demo-chip">{carrier.mode === 'demo' ? t.adminDemoOnly : t.adminEnabled}</span>
                         {session.user.role === 'admin' && (
