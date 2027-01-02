@@ -72,6 +72,17 @@ de modifier les statuts des colis de démonstration et de gérer les comptes,
 leurs rôles et leurs mots de passe. Les rôles `admin`, `operator` et `viewer`
 ont des autorisations distinctes vérifiées par l’API.
 
+Les administrateurs peuvent aussi régler les notifications navigateur,
+l’ancienneté maximale d’un événement avant de le signaler comme ancien, et
+jusqu’à huit réponses rapides pour l’assistance. La source et la date de
+livraison estimée peuvent être renseignées dans l’éditeur d’un colis ; la date
+est une information saisie par l’équipe et non une prédiction du transporteur.
+Les alertes restent opt-in côté client et ne sont envoyées que lors d’une
+actualisation dans un onglet ouvert. L’API expose ces réglages au client via
+`GET /api/config` et les modifications admin via `GET/PATCH /api/admin/settings`.
+Le carnet client permet de filtrer par transporteur et d’archiver/restaurer
+chaque colis sans le supprimer.
+
 Pour un premier démarrage local, copier `backend/.env.example` vers
 `backend/.env.local`, remplacer `ADMIN_PASSWORD` par un mot de passe unique
 d’au moins 16 caractères, puis lancer l’API :

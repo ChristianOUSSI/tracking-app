@@ -59,12 +59,19 @@ export default function AdminPage() {
   const [selectedConversation, setSelectedConversation] = useState(null)
   const [supportReply, setSupportReply] = useState('')
   const [supportError, setSupportError] = useState('')
+  const [supportFilter, setSupportFilter] = useState('all')
+  const [adminSettings, setAdminSettings] = useState(null)
+  const [quickRepliesDraft, setQuickRepliesDraft] = useState('')
+  const [freshnessHoursDraft, setFreshnessHoursDraft] = useState('72')
+  const [alertsEnabledDraft, setAlertsEnabledDraft] = useState(true)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [newUser, setNewUser] = useState({ username: '', password: '', role: 'operator' })
   const [passwordResets, setPasswordResets] = useState({})
   const [mapShipmentNumber, setMapShipmentNumber] = useState('')
   const [mapPositionDraft, setMapPositionDraft] = useState(null)
+  const [trackingSourceDraft, setTrackingSourceDraft] = useState('')
+  const [estimatedDeliveryDraft, setEstimatedDeliveryDraft] = useState('')
   const [shipmentAttachments, setShipmentAttachments] = useState([])
   const [attachmentFile, setAttachmentFile] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -81,16 +88,25 @@ export default function AdminPage() {
     setLoading(true)
     setErrorMessage('')
     try {
-      const [dashboard, userData, auditData, conversationData] = await Promise.all([
+      const [dashboard, userData, auditData, conversationData, settingsData] = await Promise.all([
         adminRequest('/overview'),
         activeSession.user.role === 'admin' ? adminRequest('/users') : Promise.resolve({ users: [] }),
         activeSession.user.role === 'viewer' ? Promise.resolve(null) : adminRequest('/audit'),
         activeSession.user.role === 'viewer' ? Promise.resolve({ conversations: [] }) : adminRequest('/conversations'),
+        ['admin', 'operator'].includes(activeSession.user.role)
+          ? adminRequest('/settings')
+          : Promise.resolve({ settings: null }),
       ])
       setOverview(dashboard)
       setUsers(userData.users)
       setAudit(auditData?.entries || dashboard.recentAudit)
       setConversations(conversationData.conversations)
+      setAdminSettings(settingsData.settings)
+      if (settingsData.settings) {
+        setAlertsEnabledDraft(settingsData.settings.alertsEnabled)
+        setFreshnessHoursDraft(String(settingsData.settings.freshnessThresholdHours))
+        setQuickRepliesDraft(settingsData.settings.supportQuickReplies.join('\n'))
+      }
       setSelectedConversationId((current) => (
         conversationData.conversations.some((item) => item.id === current)
           ? current
@@ -266,6 +282,70 @@ export default function AdminPage() {
     }
   }
 
+  async function saveAdminSettings(event) {
+    event.preventDefault()
+    const supportQuickReplies = quickRepliesDraft
+      .split('\n')
+      .map((reply) => reply.trim())
+      .filter(Boolean)
+    setWorking(true)
+    setErrorMessage('')
+    setFeedback('')
+    try {
+      const result = await adminRequest('/settings', {
+        method: 'PATCH',
+        csrfToken,
+        body: {
+          alertsEnabled: alertsEnabledDraft,
+          freshnessThresholdHours: Number(freshnessHoursDraft),
+          supportQuickReplies,
+        },
+      })
+      setAdminSettings(result.settings)
+      setQuickRepliesDraft(result.settings.supportQuickReplies.join('\n'))
+      setFeedback(t.adminSettingsSaved)
+      await loadDashboard(session)
+    } catch (error) {
+      setErrorMessage(error.message || t.adminApiError)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  async function saveShipmentTrackingInfo(event) {
+    event.preventDefault()
+    if (!mapShipment) return
+    setWorking(true)
+    setErrorMessage('')
+    setFeedback('')
+    try {
+      const result = await adminRequest(
+        `/shipments/${encodeURIComponent(mapShipment.trackingNumber)}/tracking-info`,
+        {
+          method: 'PATCH',
+          csrfToken,
+          body: {
+            sourceLabel: trackingSourceDraft,
+            estimatedDelivery: estimatedDeliveryDraft || null,
+          },
+        },
+      )
+      setOverview((current) => ({
+        ...current,
+        shipments: current.shipments.map((shipment) => (
+          shipment.trackingNumber === mapShipment.trackingNumber
+            ? { ...shipment, trackingMetadata: result.trackingMetadata }
+            : shipment
+        )),
+      }))
+      setFeedback(t.adminTrackingInfoSaved)
+    } catch (error) {
+      setErrorMessage(error.message || t.adminApiError)
+    } finally {
+      setWorking(false)
+    }
+  }
+
   async function saveShipmentStatus(shipment, status) {
     setWorking(true)
     setErrorMessage('')
@@ -302,6 +382,8 @@ export default function AdminPage() {
 
   async function chooseParcelLocation(shipment) {
     setMapShipmentNumber(shipment.trackingNumber)
+    setTrackingSourceDraft(shipment.trackingMetadata?.sourceLabel || '')
+    setEstimatedDeliveryDraft(shipment.trackingMetadata?.estimatedDelivery || '')
     setMapPositionDraft(
       shipment.currentPosition || resolveGlobeLocation(getLatestTrackingEvent(shipment.events)?.location),
     )
@@ -536,6 +618,17 @@ export default function AdminPage() {
     }
   }
 
+  const waitingConversationCount = conversations.filter(
+    (conversation) => conversation.status === 'open' && conversation.lastMessage?.sender === 'customer',
+  ).length
+  const visibleConversations = conversations.filter((conversation) => {
+    if (supportFilter === 'unread') return conversation.unread
+    if (supportFilter === 'waiting') {
+      return conversation.status === 'open' && conversation.lastMessage?.sender === 'customer'
+    }
+    return true
+  })
+
   return (
     <div className="admin-page">
       <SiteHeader />
@@ -634,12 +727,29 @@ export default function AdminPage() {
                         <h2>{t.adminSupportTitle}</h2>
                         <p className="admin-panel-note">{t.adminSupportDescription}</p>
                       </div>
-                      <span className="admin-demo-chip">{conversations.length}</span>
+                      <span className="admin-demo-chip">{waitingConversationCount} {t.adminSupportWaitingCount}</span>
                     </div>
                     {supportError && <p className="admin-feedback admin-feedback-error" role="alert">{supportError}</p>}
                     <div className="admin-support-layout">
                       <div className="admin-support-list" aria-label={t.adminSupportTitle}>
-                        {conversations.map((item) => (
+                        <div className="admin-support-filters">
+                          {[
+                            ['all', t.adminSupportFilterAll, conversations.length],
+                            ['unread', t.adminSupportFilterUnread, conversations.filter((item) => item.unread).length],
+                            ['waiting', t.adminSupportFilterWaiting, waitingConversationCount],
+                          ].map(([value, label, count]) => (
+                            <button
+                              className={supportFilter === value ? 'admin-support-filter admin-support-filter-active' : 'admin-support-filter'}
+                              type="button"
+                              key={value}
+                              aria-pressed={supportFilter === value}
+                              onClick={() => setSupportFilter(value)}
+                            >
+                              {label} <span>{count}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {visibleConversations.map((item) => (
                           <button
                             type="button"
                             className={`admin-support-item ${item.id === selectedConversationId ? 'admin-support-item-selected' : ''}`}
@@ -705,6 +815,19 @@ export default function AdminPage() {
                             {selectedConversation.status === 'open' && (
                               <form className="admin-support-compose" onSubmit={sendSupportReply}>
                                 <label htmlFor="admin-support-reply">{t.adminSupportReply}</label>
+                                {adminSettings?.supportQuickReplies.length > 0 && (
+                                  <div className="admin-support-quick-replies" aria-label={t.adminSupportQuickReplies}>
+                                    {adminSettings.supportQuickReplies.map((reply) => (
+                                      <button
+                                        type="button"
+                                        key={reply}
+                                        onClick={() => setSupportReply(reply)}
+                                      >
+                                        {reply}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                                 <textarea
                                   id="admin-support-reply"
                                   value={supportReply}
@@ -728,6 +851,52 @@ export default function AdminPage() {
                         )}
                       </div>
                     </div>
+                  </section>
+                )}
+
+                {session.user.role === 'admin' && adminSettings && (
+                  <section className="admin-panel admin-settings-panel">
+                    <div className="admin-section-heading">
+                      <div>
+                        <p className="section-kicker">01 · {t.adminOverview}</p>
+                        <h2>{t.adminSettingsTitle}</h2>
+                        <p className="admin-panel-note">{t.adminSettingsDescription}</p>
+                      </div>
+                    </div>
+                    <form className="admin-settings-form" onSubmit={saveAdminSettings}>
+                      <label className="admin-settings-toggle">
+                        <input
+                          type="checkbox"
+                          checked={alertsEnabledDraft}
+                          onChange={(event) => setAlertsEnabledDraft(event.target.checked)}
+                        />
+                        <span>{t.adminAlertsEnabled}</span>
+                      </label>
+                      <label>
+                        <span>{t.adminFreshnessHours}</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="720"
+                          value={freshnessHoursDraft}
+                          onChange={(event) => setFreshnessHoursDraft(event.target.value)}
+                          required
+                        />
+                      </label>
+                      <label>
+                        <span>{t.adminQuickRepliesLabel}</span>
+                        <textarea
+                          value={quickRepliesDraft}
+                          onChange={(event) => setQuickRepliesDraft(event.target.value)}
+                          maxLength={1615}
+                          rows={4}
+                        />
+                        <small>{t.adminQuickRepliesLimit}</small>
+                      </label>
+                      <button className="admin-primary-button" type="submit" disabled={working}>
+                        {t.adminSaveSettings}
+                      </button>
+                    </form>
                   </section>
                 )}
 
@@ -794,6 +963,31 @@ export default function AdminPage() {
                           {t.adminSavePosition}
                         </button>
                       </div>
+                      <form className="admin-tracking-info-form" onSubmit={saveShipmentTrackingInfo}>
+                        <h3>{t.adminTrackingSource}</h3>
+                        <label>
+                          <span>{t.adminShipmentSource}</span>
+                          <input
+                            type="text"
+                            value={trackingSourceDraft}
+                            maxLength={120}
+                            placeholder={t.adminShipmentSourcePlaceholder}
+                            onChange={(event) => setTrackingSourceDraft(event.target.value)}
+                          />
+                        </label>
+                        <label>
+                          <span>{t.adminEstimatedDelivery}</span>
+                          <input
+                            type="date"
+                            value={estimatedDeliveryDraft}
+                            onChange={(event) => setEstimatedDeliveryDraft(event.target.value)}
+                          />
+                          <small>{t.adminEstimateNote}</small>
+                        </label>
+                        <button className="admin-primary-button" type="submit" disabled={working}>
+                          {t.adminSaveTrackingInfo}
+                        </button>
+                      </form>
                       <div className="admin-attachment-manager">
                         <div className="admin-attachment-heading">
                           <h3>{t.adminAttachments}</h3>

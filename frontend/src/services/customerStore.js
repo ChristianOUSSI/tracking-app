@@ -179,12 +179,20 @@ export function createCustomerStore(storage) {
         const trackingNumber = normalizeNumber(item.trackingNumber)
         const currentStatus = item.currentStatus ?? null
         const pinned = item.pinned
+        const archived = item.archived
+        const carrierCode = item.carrierCode
         const lastCheckedAt = item.lastCheckedAt
         if (currentStatus !== null && !SHIPMENT_STATUSES.has(currentStatus)) {
           throw new Error(`Le statut du suivi ${trackingNumber} est invalide.`)
         }
         if (pinned !== undefined && typeof pinned !== 'boolean') {
           throw new Error(`L’état épinglé du suivi ${trackingNumber} est invalide.`)
+        }
+        if (archived !== undefined && typeof archived !== 'boolean') {
+          throw new Error(`L’état archivé du suivi ${trackingNumber} est invalide.`)
+        }
+        if (carrierCode !== undefined && (typeof carrierCode !== 'string' || carrierCode.length > 80)) {
+          throw new Error(`Le transporteur du suivi ${trackingNumber} est invalide.`)
         }
         if (
           lastCheckedAt !== undefined &&
@@ -204,6 +212,8 @@ export function createCustomerStore(storage) {
           label: String(item.label || '').trim().slice(0, 60),
           currentStatus,
           pinned,
+          archived,
+          carrierCode,
           lastCheckedAt,
           savedAt: item.savedAt || new Date().toISOString(),
         }
@@ -221,6 +231,8 @@ export function createCustomerStore(storage) {
           label: item.label || existing?.label || '',
           currentStatus: item.currentStatus || existing?.currentStatus || null,
           pinned: item.pinned === undefined ? Boolean(existing?.pinned) : item.pinned,
+          archived: item.archived === undefined ? Boolean(existing?.archived) : item.archived,
+          carrierCode: item.carrierCode || existing?.carrierCode || '',
           lastCheckedAt:
             item.lastCheckedAt === undefined || item.lastCheckedAt === null
               ? existing?.lastCheckedAt ?? null
@@ -238,11 +250,19 @@ export function createCustomerStore(storage) {
       return updated
     },
 
-    saveTracking(number, { label = '', currentStatus = null, lastCheckedAt = null } = {}) {
+    saveTracking(number, {
+      label = '',
+      currentStatus = null,
+      lastCheckedAt = null,
+      carrierCode = '',
+    } = {}) {
       const trackingNumber = normalizeNumber(number)
       const shipments = readShipments()
       const existing = shipments.find((shipment) => shipment.trackingNumber === trackingNumber)
 
+      if (typeof carrierCode !== 'string' || carrierCode.length > 80) {
+        throw new Error(`Le transporteur du suivi ${trackingNumber} est invalide.`)
+      }
       if (
         lastCheckedAt !== null &&
         (typeof lastCheckedAt !== 'string' || Number.isNaN(Date.parse(lastCheckedAt)))
@@ -259,6 +279,8 @@ export function createCustomerStore(storage) {
         label: String(label || existing?.label || '').trim().slice(0, 60),
         currentStatus: currentStatus || existing?.currentStatus || null,
         pinned: existing?.pinned ?? false,
+        archived: existing?.archived ?? false,
+        carrierCode: carrierCode || existing?.carrierCode || '',
         lastCheckedAt: lastCheckedAt || existing?.lastCheckedAt || null,
         savedAt: existing?.savedAt || new Date().toISOString(),
       }
@@ -312,6 +334,22 @@ export function createCustomerStore(storage) {
 
       const updated = shipments.map((shipment) =>
         shipment.trackingNumber === trackingNumber ? { ...shipment, pinned } : shipment,
+      )
+      write(TRACKED_SHIPMENTS_KEY, updated, 'vos suivis')
+      return updated
+    },
+
+    setArchivedTracking(number, archived) {
+      const trackingNumber = normalizeNumber(number)
+      if (typeof archived !== 'boolean') {
+        throw new Error('L’état archivé doit être activé ou désactivé.')
+      }
+      const shipments = readShipments()
+      if (!shipments.some((shipment) => shipment.trackingNumber === trackingNumber)) {
+        throw new Error('Ce suivi n’est pas enregistré sur cet appareil.')
+      }
+      const updated = shipments.map((shipment) =>
+        shipment.trackingNumber === trackingNumber ? { ...shipment, archived } : shipment,
       )
       write(TRACKED_SHIPMENTS_KEY, updated, 'vos suivis')
       return updated

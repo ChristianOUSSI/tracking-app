@@ -283,6 +283,7 @@ export function createAdminRouter({
     const shipments = listShipments().map((shipment) => ({
       ...shipment,
       currentPosition: adminStore.getShipmentLocation(shipment.trackingNumber),
+      trackingMetadata: adminStore.getShipmentTrackingMetadata(shipment.trackingNumber),
     }));
     const users = adminStore.listUsers();
     const carriers = listAllCarriers().map((carrier) => ({
@@ -312,6 +313,21 @@ export function createAdminRouter({
     res.setHeader('Cache-Control', 'no-store');
     res.json({ users: adminStore.listUsers() });
   });
+
+  router.get('/settings', requireSession, requireRole('admin', 'operator'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ settings: adminStore.getSettings() });
+  });
+
+  router.patch('/settings', requireOrigin, requireSession, requireRole('admin'), requireCsrf, asyncRoute(async (req, res) => {
+    try {
+      const settings = await adminStore.updateSettings(req.body, req.adminSession.user.id);
+      res.json({ settings });
+    } catch (error) {
+      if (!(error instanceof AdminStoreError)) throw error;
+      responseError(res, 400, 'ADMIN_SETTINGS_INVALID', error.message);
+    }
+  }));
 
   router.post('/users', requireOrigin, requireSession, requireRole('admin'), requireCsrf, asyncRoute(async (req, res) => {
     try {
@@ -391,6 +407,24 @@ export function createAdminRouter({
     } catch (error) {
       if (!(error instanceof AdminStoreError)) throw error;
       responseError(res, 400, 'SHIPMENT_POSITION_INVALID', error.message);
+    }
+  }));
+
+  router.patch('/shipments/:number/tracking-info', requireOrigin, requireSession, requireRole('admin', 'operator'), requireCsrf, asyncRoute(async (req, res) => {
+    const number = req.params.number.trim().toUpperCase();
+    if (!getShipment(number)) {
+      return responseError(res, 404, 'SHIPMENT_NOT_FOUND', 'Ce colis de démonstration est introuvable.');
+    }
+    try {
+      const trackingMetadata = await adminStore.setShipmentTrackingMetadata(
+        number,
+        req.body,
+        req.adminSession.user.id,
+      );
+      res.json({ trackingMetadata });
+    } catch (error) {
+      if (!(error instanceof AdminStoreError)) throw error;
+      responseError(res, 400, 'SHIPMENT_TRACKING_INFO_INVALID', error.message);
     }
   }));
 

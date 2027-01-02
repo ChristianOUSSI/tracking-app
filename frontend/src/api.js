@@ -25,3 +25,21 @@ export async function fetchCarriers() {
   }
   return data.carriers
 }
+
+export async function fetchPublicSettings() {
+  const response = await fetch(`${API_BASE}/api/config`)
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Impossible de charger les réglages du suivi.')
+    error.status = response.status
+    throw error
+  }
+  if (
+    typeof data?.alertsEnabled !== 'boolean' ||
+    !Number.isInteger(data?.freshnessThresholdHours) ||
+    data.freshnessThresholdHours < 1
+  ) {
+    throw new Error('Les réglages publics du suivi sont invalides.')
+  }
+  return data
+}

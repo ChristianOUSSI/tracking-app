@@ -64,6 +64,15 @@ export function createTrackingRouter({
     res.json({ carriers: listCarriers() });
   });
 
+  router.get('/config', (_req, res) => {
+    const settings = adminStore.getSettings();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      alertsEnabled: settings.alertsEnabled,
+      freshnessThresholdHours: settings.freshnessThresholdHours,
+    });
+  });
+
   router.post('/support/conversations', limitSupportRequests, async (req, res, next) => {
     try {
       if (!adminStore.isEnabled()) {
@@ -184,6 +193,8 @@ export function createTrackingRouter({
       }
 
       const override = adminStore.getShipmentOverride(trackingNumber);
+      const metadata = adminStore.getShipmentTrackingMetadata(trackingNumber);
+      const settings = adminStore.getSettings();
       const events = override?.events || result.events;
       const shipment = {
         ...result.shipment,
@@ -195,6 +206,13 @@ export function createTrackingRouter({
           ...shipment,
           currentStatus: getShipmentStatusFromEvents(shipment, events),
           currentPosition: adminStore.getShipmentLocation(trackingNumber),
+        },
+        trackingMeta: {
+          source: metadata.sourceLabel || (adapter.code === 'demo' ? 'Démonstration Atlas' : adapter.name),
+          verifiedAt: new Date().toISOString(),
+          estimatedDelivery: metadata.estimatedDelivery || result.shipment.estimatedDelivery || null,
+          freshnessThresholdHours: settings.freshnessThresholdHours,
+          alertsEnabled: settings.alertsEnabled,
         },
         events,
         attachments: adminStore.listShipmentAttachments(trackingNumber, true).map((attachment) => ({

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchTracking } from '../api.js'
 import { useAuth } from '../authContext.js'
@@ -12,6 +12,7 @@ import { getCustomerStore } from '../services/customerStore.js'
 import { loadCustomerAccount, saveCustomerAccount } from '../services/customerAccount.js'
 import { formatPlace } from '../utils/formatPlace.js'
 import { getLatestTrackingEvent } from '../utils/trackingEvents.js'
+import { isTrackingDataStale } from '../utils/trackingFreshness.js'
 import { resolveGlobeLocation } from '../utils/resolveGlobeLocation.js'
 import './ResultsPage.css'
 
@@ -117,10 +118,16 @@ export default function ResultsPage() {
       : { loading: true, data: null, error: null }
 
   const shipment = state.data?.shipment
-  const currentPosition = useMemo(
-    () => shipment?.currentPosition || resolveGlobeLocation(getLatestTrackingEvent(state.data?.events)?.location),
-    [shipment?.currentPosition, state.data?.events],
-  )
+  const latestEvent = getLatestTrackingEvent(state.data?.events)
+  const trackingMeta = state.data?.trackingMeta
+  const lastCarrierUpdateAt = latestEvent?.timestamp && Date.parse(latestEvent.timestamp)
+  const trackingIsStale = isTrackingDataStale({
+    lastUpdateAt: latestEvent?.timestamp,
+    verifiedAt: trackingMeta?.verifiedAt,
+    freshnessThresholdHours: trackingMeta?.freshnessThresholdHours,
+  })
+  const currentPosition =
+    shipment?.currentPosition || resolveGlobeLocation(getLatestTrackingEvent(state.data?.events)?.location)
   const status = shipment?.currentStatus
   const statusTitle =
     status === 'DELIVERED'
@@ -282,6 +289,42 @@ export default function ResultsPage() {
                 <div>
                   <span className="detail-label">{t.trackingReference}</span>
                   <span className="detail-value detail-number">{number}</span>
+                </div>
+              </div>
+              <div className="tracking-confidence">
+                <div>
+                  <span>{t.trackingSource}</span>
+                  <strong>{trackingMeta?.source || state.data.carrier.name}</strong>
+                </div>
+                <div>
+                  <span>{t.trackingEstimate}</span>
+                  <strong>
+                    {trackingMeta?.estimatedDelivery
+                      ? new Intl.DateTimeFormat(language === 'fr' ? 'fr-FR' : 'en-GB', {
+                          dateStyle: 'long',
+                        }).format(new Date(`${trackingMeta.estimatedDelivery}T00:00:00`))
+                      : t.trackingEstimateUnavailable}
+                  </strong>
+                </div>
+                <div className={trackingIsStale ? 'tracking-freshness tracking-freshness-stale' : 'tracking-freshness'}>
+                  <span>{trackingIsStale ? t.trackingDataStale : t.trackingDataFresh}</span>
+                  <strong>
+                    {Number.isFinite(lastCarrierUpdateAt)
+                      ? new Intl.DateTimeFormat(language === 'fr' ? 'fr-FR' : 'en-GB', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        }).format(new Date(lastCarrierUpdateAt))
+                      : t.noCarrierUpdate}
+                  </strong>
+                  {trackingMeta?.verifiedAt && (
+                    <small>
+                      {t.trackingVerifiedAt}:{' '}
+                      {new Intl.DateTimeFormat(language === 'fr' ? 'fr-FR' : 'en-GB', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }).format(new Date(trackingMeta.verifiedAt))}
+                    </small>
+                  )}
                 </div>
               </div>
               <div className="tracking-save-row">

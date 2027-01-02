@@ -416,6 +416,60 @@
   font-variant-numeric: tabular-nums;
 }
 
+.admin-tracking-info-form,
+.admin-settings-form {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-tracking-info-form {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-tracking-info-form > label,
+.admin-settings-form > label:not(.admin-settings-toggle) {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.admin-tracking-info-form input,
+.admin-settings-form input[type='number'],
+.admin-settings-form textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 9px 10px;
+  border: 1px solid #d5dbd3;
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-settings-form {
+  max-width: 700px;
+}
+
+.admin-settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.admin-settings-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.admin-settings-form small {
+  color: var(--muted);
+}
+
 .admin-attachment-manager {
   margin-top: 21px;
   padding-top: 18px;
@@ -694,6 +748,40 @@
   border-right: 1px solid var(--border);
 }
 
+.admin-support-filters {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+}
+
+.admin-support-filter,
+.admin-support-quick-replies button {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.admin-support-filter-active {
+  border-color: #b6c8b7;
+  background: #edf3ec;
+  color: var(--green-dark);
+}
+
+.admin-support-filter span {
+  font-variant-numeric: tabular-nums;
+}
+
 .admin-support-item {
   width: 100%;
   padding: 13px 15px;
@@ -844,6 +932,18 @@
   color: var(--ink);
   font: inherit;
   font-size: 11px;
+}
+
+.admin-support-quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.admin-support-quick-replies button {
+  max-width: 100%;
+  color: var(--green-dark);
+  text-align: left;
 }
 
 .admin-support-compose > div {

@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../authContext.js'
 import CarrierMark from '../components/CarrierMark.jsx'
 import SiteHeader from '../components/SiteHeader.jsx'
-import { fetchCarriers, fetchTracking } from '../api.js'
+import { fetchCarriers, fetchPublicSettings, fetchTracking } from '../api.js'
 import { useLocale } from '../localeContext.js'
 import { getCustomerStore } from '../services/customerStore.js'
 import { formatPlace } from '../utils/formatPlace.js'
 import { formatShipmentCsv } from '../utils/shipmentReport.js'
 import { getShipmentStatus, sortSavedShipments } from '../utils/savedShipmentList.js'
+import { isTrackingDataStale } from '../utils/trackingFreshness.js'
 import { getLatestTrackingEvent } from '../utils/trackingEvents.js'
 import { loadCustomerAccount, saveCustomerAccount } from '../services/customerAccount.js'
 import { supabaseConfigured } from '../supabaseClient.js'
@@ -36,8 +37,9 @@ function withLatestTrackingData(shipment, trackingData) {
   return latest ? { ...shipment, result: latest.result, error: latest.error } : shipment
 }
 
-function notifyStatusChange(item, previousStatus, currentStatus, preferences, t) {
+function notifyStatusChange(item, previousStatus, currentStatus, preferences, t, alertsEnabled) {
   if (
+    !alertsEnabled ||
     !preferences.browserNotifications ||
     !previousStatus ||
     previousStatus === currentStatus ||
@@ -89,21 +91,47 @@ export default function AccountPage() {
   )
   const [carriers, setCarriers] = useState([])
   const [carrierError, setCarrierError] = useState('')
+  const [publicSettings, setPublicSettings] = useState(null)
   const [autoRefreshMinutes, setAutoRefreshMinutes] = useState(
     initialPreferences.autoRefreshMinutes || 0,
   )
   const [notificationsEnabled, setNotificationsEnabled] = useState(
     initialPreferences.browserNotifications,
   )
+  const [carrierFilter, setCarrierFilter] = useState('')
   const refreshLock = useRef(false)
   const refreshHandler = useRef(null)
   const feedback = feedbackState.language === language ? feedbackState.message : ''
+
+  useEffect(() => {
+    let cancelled = false
+    let loadingSettings = false
+    async function refreshPublicSettings() {
+      if (loadingSettings || document.visibilityState === 'hidden') return
+      loadingSettings = true
+      try {
+        const settings = await fetchPublicSettings()
+        if (!cancelled) setPublicSettings(settings)
+      } catch (error) {
+        if (!cancelled) setErrorMessage(error.message)
+      } finally {
+        loadingSettings = false
+      }
+    }
+    refreshPublicSettings()
+    const intervalId = window.setInterval(refreshPublicSettings, 60_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+    }
+  }, [])
 
   function showFeedback(message) {
     setFeedbackState({ language, message })
   }
 
   const getStore = useCallback(() => getCustomerStore(user?.id || ''), [user?.id])
+  const alertsEnabled = publicSettings?.alertsEnabled === true
   const persistStore = useCallback(
     async (store = getStore()) => saveCustomerAccount(user?.id, store),
     [getStore, user?.id],
@@ -175,6 +203,7 @@ export default function AccountPage() {
             store.saveTracking(item.trackingNumber, {
               currentStatus: item.result.shipment.currentStatus,
               lastCheckedAt: new Date().toISOString(),
+              carrierCode: item.result.carrier.code,
             })
           }
           if (user?.id) await persistStore(store)
@@ -207,15 +236,18 @@ export default function AccountPage() {
       .map((item) => withLatestTrackingData(item, trackingData))
       .filter((item) => {
         const currentStatus = getShipmentStatus(item)
+        if (filter === 'archived' ? !item.archived : item.archived) return false
         if (filter === 'moving' && !MOVING_STATUSES.has(currentStatus)) return false
         if (filter === 'delivered' && currentStatus !== 'DELIVERED') return false
         if (filter === 'attention' && !ATTENTION_STATUSES.has(currentStatus)) return false
+        if (carrierFilter && (item.carrierCode || item.result?.carrier?.code) !== carrierFilter) return false
         if (!needle) return true
         const searchable = [
           item.trackingNumber,
           item.label,
           item.result?.shipment?.origin?.city,
           item.result?.shipment?.destination?.city,
+          item.result?.carrier?.name,
         ]
           .filter(Boolean)
           .join(' ')
@@ -223,7 +255,7 @@ export default function AccountPage() {
         return searchable.includes(needle)
       })
     return sortSavedShipments(filtered, sortBy, language === 'fr' ? 'fr-FR' : 'en-GB')
-  }, [filter, language, query, saved.shipments, sortBy, trackingData])
+  }, [carrierFilter, filter, language, query, saved.shipments, sortBy, trackingData])
 
   async function refreshShipments() {
     if (!saved.shipments.length || refreshLock.current) return
@@ -253,10 +285,11 @@ export default function AccountPage() {
         const previousStatus =
           trackingData[item.trackingNumber]?.result?.shipment?.currentStatus || item.currentStatus
         const currentStatus = item.result.shipment.currentStatus
-        notifyStatusChange(item, previousStatus, currentStatus, preferences, t)
+        notifyStatusChange(item, previousStatus, currentStatus, preferences, t, alertsEnabled)
         store.saveTracking(item.trackingNumber, {
           currentStatus,
           lastCheckedAt: new Date().toISOString(),
+          carrierCode: item.result.carrier.code,
         })
       }
       await persistStore(store)
@@ -299,10 +332,11 @@ export default function AccountPage() {
       const previousStatus =
         trackingData[item.trackingNumber]?.result?.shipment?.currentStatus || item.currentStatus
       const currentStatus = item.result.shipment.currentStatus
-      notifyStatusChange(item, previousStatus, currentStatus, store.getPreferences(), t)
+      notifyStatusChange(item, previousStatus, currentStatus, store.getPreferences(), t, alertsEnabled)
       const shipments = store.saveTracking(item.trackingNumber, {
         currentStatus,
         lastCheckedAt: new Date().toISOString(),
+        carrierCode: item.result.carrier.code,
       })
       await persistStore(store)
       setTrackingData((current) => ({ ...current, [item.trackingNumber]: item }))
@@ -368,6 +402,7 @@ export default function AccountPage() {
         updated = store.saveTracking(item.trackingNumber, {
           currentStatus: item.result.shipment.currentStatus,
           lastCheckedAt: new Date().toISOString(),
+          carrierCode: item.result.carrier.code,
         })
       }
       await persistStore(store)
@@ -432,6 +467,22 @@ export default function AccountPage() {
       await persistStore(store)
       setErrorMessage('')
       showFeedback(pinned ? t.shipmentPinned : t.shipmentUnpinned)
+    } catch (error) {
+      setErrorMessage(error.message)
+    }
+  }
+
+  async function toggleShipmentArchive(item) {
+    const archived = !item.archived
+    try {
+      const store = getStore()
+      const shipments = store.setArchivedTracking(item.trackingNumber, archived)
+      await persistStore(store)
+      setSaved({ shipments, error: '' })
+      if (archived && filter !== 'archived') setCarrierFilter('')
+      if (!archived && filter === 'archived') setFilter('all')
+      setErrorMessage('')
+      showFeedback(archived ? t.shipmentArchived : t.shipmentRestored)
     } catch (error) {
       setErrorMessage(error.message)
     }
@@ -534,6 +585,7 @@ export default function AccountPage() {
         store.saveTracking(item.trackingNumber, {
           currentStatus: item.result.shipment.currentStatus,
           lastCheckedAt: new Date().toISOString(),
+          carrierCode: item.result.carrier.code,
         })
       }
       await persistStore(store)
@@ -593,20 +645,23 @@ export default function AccountPage() {
     }
   }
 
-  const deliveredCount = saved.shipments.filter(
+  const activeShipments = saved.shipments.filter((item) => !item.archived)
+  const archivedCount = saved.shipments.filter((item) => item.archived).length
+  const deliveredCount = activeShipments.filter(
     (item) => getShipmentStatus(withLatestTrackingData(item, trackingData)) === 'DELIVERED',
   ).length
-  const movingCount = saved.shipments.filter((item) =>
+  const movingCount = activeShipments.filter((item) =>
     MOVING_STATUSES.has(getShipmentStatus(withLatestTrackingData(item, trackingData))),
   ).length
-  const attentionCount = saved.shipments.filter((item) =>
+  const attentionCount = activeShipments.filter((item) =>
     ATTENTION_STATUSES.has(getShipmentStatus(withLatestTrackingData(item, trackingData))),
   ).length
   const filters = [
-    ['all', t.filterAll, saved.shipments.length],
+    ['all', t.filterAll, activeShipments.length],
     ['moving', t.filterMoving, movingCount],
     ['delivered', t.filterDelivered, deliveredCount],
     ['attention', t.filterAttention, attentionCount],
+    ['archived', t.filterArchived, archivedCount],
   ]
 
   return (
@@ -732,6 +787,19 @@ export default function AccountPage() {
                   <option value="recent">{t.sortRecent}</option>
                   <option value="latest-update">{t.sortLatestUpdate}</option>
                   <option value="tracking-number">{t.sortTrackingNumber}</option>
+                </select>
+              </label>
+              <label className="parcel-sort">
+                <span>{t.carrierFilter}</span>
+                <select
+                  value={carrierFilter}
+                  onChange={(event) => setCarrierFilter(event.target.value)}
+                  aria-label={t.carrierFilter}
+                >
+                  <option value="">{t.allCarriers}</option>
+                  {CARRIER_CATALOG.map((carrier) => (
+                    <option key={carrier.code} value={carrier.code}>{carrier.name}</option>
+                  ))}
                 </select>
               </label>
               <label className="parcel-search">
@@ -862,6 +930,19 @@ export default function AccountPage() {
                         </time>
                       </p>
                     )}
+                    {item.result && (
+                      <p className="saved-freshness">
+                        {isTrackingDataStale({
+                          lastUpdateAt: latestEvent?.timestamp,
+                          verifiedAt: item.result.trackingMeta?.verifiedAt,
+                          freshnessThresholdHours:
+                            item.result.trackingMeta?.freshnessThresholdHours ??
+                            publicSettings?.freshnessThresholdHours,
+                        })
+                          ? t.trackingDataStale
+                          : t.trackingDataFresh}
+                      </p>
+                    )}
                     {item.error && <p className="saved-shipment-error">{item.error.message}</p>}
                     <div className="saved-shipment-actions">
                       <button
@@ -878,6 +959,9 @@ export default function AccountPage() {
                         onClick={() => toggleShipmentPin(item)}
                       >
                         {item.pinned ? t.unpinShipment : t.pinShipment}
+                      </button>
+                      <button type="button" onClick={() => toggleShipmentArchive(item)}>
+                        {item.archived ? t.restoreParcel : t.archiveParcel}
                       </button>
                       <button
                         type="button"
@@ -957,6 +1041,7 @@ export default function AccountPage() {
               <span>
                 <strong>{t.browserNotifications}</strong>
                 <small>{t.notificationsDescription}</small>
+                {!alertsEnabled && publicSettings && <small>{t.alertsDisabledByAdmin}</small>}
               </span>
               <button
                 className={notificationsEnabled ? 'toggle-switch toggle-switch-on' : 'toggle-switch'}
@@ -965,6 +1050,7 @@ export default function AccountPage() {
                 aria-checked={notificationsEnabled}
                 aria-label={notificationsEnabled ? t.disableNotifications : t.enableNotifications}
                 onClick={() => changeNotificationPreference(!notificationsEnabled)}
+                disabled={!alertsEnabled}
               >
                 <span />
               </button>

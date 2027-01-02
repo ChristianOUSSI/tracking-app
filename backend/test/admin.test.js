@@ -273,6 +273,58 @@ test('admin API enforces origin, CSRF, roles, and audits shipment status edits',
   assert.equal(publicTrackingData.shipment.currentStatus, 'DELIVERED');
   assert.equal(publicTrackingData.events.at(-1).status, publicTrackingData.shipment.currentStatus);
 
+  const savedTrackingInfo = await fetch(`${baseUrl}/api/admin/shipments/DEMO123456789/tracking-info`, {
+    method: 'PATCH',
+    headers: {
+      Origin: origin,
+      Cookie: cookie,
+      'X-CSRF-Token': csrfToken,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      sourceLabel: 'Vérifié par le service client',
+      estimatedDelivery: '2026-09-01',
+    }),
+  });
+  assert.equal(savedTrackingInfo.status, 200);
+  const trackingInfoData = await (await fetch(`${baseUrl}/api/track/DEMO123456789`)).json();
+  assert.equal(trackingInfoData.trackingMeta.source, 'Vérifié par le service client');
+  assert.equal(trackingInfoData.trackingMeta.estimatedDelivery, '2026-09-01');
+  assert.equal(Number.isNaN(Date.parse(trackingInfoData.trackingMeta.verifiedAt)), false);
+  assert.equal(trackingInfoData.trackingMeta.freshnessThresholdHours, 72);
+
+  const invalidTrackingInfo = await fetch(`${baseUrl}/api/admin/shipments/DEMO123456789/tracking-info`, {
+    method: 'PATCH',
+    headers: {
+      Origin: origin,
+      Cookie: cookie,
+      'X-CSRF-Token': csrfToken,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ sourceLabel: 'Source', estimatedDelivery: '2026-02-31' }),
+  });
+  assert.equal(invalidTrackingInfo.status, 400);
+
+  const settings = await fetch(`${baseUrl}/api/admin/settings`, {
+    method: 'PATCH',
+    headers: {
+      Origin: origin,
+      Cookie: cookie,
+      'X-CSRF-Token': csrfToken,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      alertsEnabled: false,
+      freshnessThresholdHours: 24,
+      supportQuickReplies: ['Nous vérifions votre colis.'],
+    }),
+  });
+  assert.equal(settings.status, 200);
+  assert.deepEqual((await (await fetch(`${baseUrl}/api/config`)).json()), {
+    alertsEnabled: false,
+    freshnessThresholdHours: 24,
+  });
+
   const createdViewer = await fetch(`${baseUrl}/api/admin/users`, {
     method: 'POST',
     headers: {
@@ -301,6 +353,8 @@ test('admin API enforces origin, CSRF, roles, and audits shipment status edits',
   assert.equal(users.status, 200);
   const viewerUsers = await fetch(`${baseUrl}/api/admin/users`, { headers: { Cookie: viewerCookie } });
   assert.equal(viewerUsers.status, 403);
+  const viewerSettings = await fetch(`${baseUrl}/api/admin/settings`, { headers: { Cookie: viewerCookie } });
+  assert.equal(viewerSettings.status, 403);
   const viewerOverview = await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: viewerCookie } });
   assert.deepEqual((await viewerOverview.json()).recentAudit, []);
   const viewerUpdate = await fetch(`${baseUrl}/api/admin/shipments/DEMO123456789`, {

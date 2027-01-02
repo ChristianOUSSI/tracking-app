@@ -11,6 +11,22 @@ const USER_ROLES = new Set(['admin', 'operator', 'viewer'])
 const AUDIT_LIMIT = 1000
 const CHAT_TOKEN_HASH_PATTERN = /^[a-f0-9]{64}$/i
 const MAX_CHAT_MESSAGE_LENGTH = 2000
+const MAX_SUPPORT_QUICK_REPLIES = 8
+const DEFAULT_ADMIN_SETTINGS = Object.freeze({
+  alertsEnabled: true,
+  freshnessThresholdHours: 72,
+  supportQuickReplies: [
+    'Bonjour, nous vérifions votre suivi et revenons vers vous.',
+    'Pouvez-vous nous confirmer votre adresse de livraison ?',
+    'Votre colis est en cours de vérification auprès du transporteur.',
+  ],
+})
+
+function isValidDateOnly(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
 
 export class AdminStoreError extends Error {
   constructor(message) {
@@ -124,6 +140,34 @@ function validateLoadedState(loaded) {
   ) {
     throw new Error('Le fichier d’état admin contient des statuts de colis invalides.')
   }
+  if (
+    loaded.shipmentTrackingMetadata !== undefined &&
+    (!loaded.shipmentTrackingMetadata || typeof loaded.shipmentTrackingMetadata !== 'object' ||
+      Array.isArray(loaded.shipmentTrackingMetadata) ||
+      Object.values(loaded.shipmentTrackingMetadata).some((metadata) => (
+        !metadata ||
+        typeof metadata.sourceLabel !== 'string' ||
+        metadata.sourceLabel.length > 120 ||
+        (metadata.estimatedDelivery !== null &&
+          !isValidDateOnly(metadata.estimatedDelivery))
+      )))
+  ) {
+    throw new Error('Le fichier d’état admin contient des informations de suivi invalides.')
+  }
+  if (
+    loaded.settings !== undefined &&
+    (!loaded.settings ||
+      typeof loaded.settings.alertsEnabled !== 'boolean' ||
+      !Number.isInteger(loaded.settings.freshnessThresholdHours) ||
+      loaded.settings.freshnessThresholdHours < 1 ||
+      loaded.settings.freshnessThresholdHours > 720 ||
+      !Array.isArray(loaded.settings.supportQuickReplies) ||
+      loaded.settings.supportQuickReplies.length > MAX_SUPPORT_QUICK_REPLIES ||
+      loaded.settings.supportQuickReplies.some((reply) =>
+        typeof reply !== 'string' || !reply.trim() || reply.length > 200))
+  ) {
+    throw new Error('Le fichier d’état admin contient des réglages invalides.')
+  }
 }
 
 function compareTokenHash(storedHash, receivedHash) {
@@ -154,6 +198,8 @@ export function createAdminStore({
     if (!loaded.carriers) loaded.carriers = {}
     if (!loaded.shipmentLocations) loaded.shipmentLocations = {}
     if (!loaded.shipmentOverrides) loaded.shipmentOverrides = {}
+    if (!loaded.shipmentTrackingMetadata) loaded.shipmentTrackingMetadata = {}
+    if (!loaded.settings) loaded.settings = { ...DEFAULT_ADMIN_SETTINGS }
     if (!loaded.attachments) loaded.attachments = []
     if (!loaded.conversations) loaded.conversations = []
     return loaded
@@ -234,7 +280,17 @@ export function createAdminStore({
             }
             throw error
           }
-          state = { users: [], audit: [], carriers: {}, shipmentLocations: {}, shipmentOverrides: {}, attachments: [], conversations: [] }
+          state = {
+            users: [],
+            audit: [],
+            carriers: {},
+            shipmentLocations: {},
+            shipmentOverrides: {},
+            shipmentTrackingMetadata: {},
+            settings: { ...DEFAULT_ADMIN_SETTINGS },
+            attachments: [],
+            conversations: [],
+          }
         }
       }
 
@@ -439,6 +495,70 @@ export function createAdminStore({
 
     listShipmentOverrides() {
       return JSON.parse(JSON.stringify(state.shipmentOverrides))
+    },
+
+    getShipmentTrackingMetadata(trackingNumber) {
+      const metadata = state.shipmentTrackingMetadata[trackingNumber]
+      return metadata ? { ...metadata } : { sourceLabel: '', estimatedDelivery: null }
+    },
+
+    async setShipmentTrackingMetadata(trackingNumber, changes, actorId) {
+      const sourceLabel = changes?.sourceLabel
+      const estimatedDelivery = changes?.estimatedDelivery
+      if (
+        typeof sourceLabel !== 'string' ||
+        sourceLabel.length > 120 ||
+        (estimatedDelivery !== null &&
+          !isValidDateOnly(estimatedDelivery))
+      ) {
+        throw new AdminStoreError('La source ou la date estimée est invalide.')
+      }
+      const metadata = {
+        sourceLabel: sourceLabel.trim(),
+        estimatedDelivery,
+      }
+      return transact((nextState) => {
+        nextState.shipmentTrackingMetadata[trackingNumber] = metadata
+        appendAuditTo(nextState, {
+          actorId,
+          action: 'shipment_tracking_metadata_updated',
+          target: trackingNumber,
+          details: `source=${metadata.sourceLabel || 'default'},eta=${metadata.estimatedDelivery || 'none'}`,
+        })
+        return { ...metadata }
+      })
+    },
+
+    getSettings() {
+      return JSON.parse(JSON.stringify(state.settings))
+    },
+
+    async updateSettings(changes, actorId) {
+      const current = state.settings
+      const updated = { ...current, ...changes }
+      if (
+        Object.keys(changes || {}).some((key) => !['alertsEnabled', 'freshnessThresholdHours', 'supportQuickReplies'].includes(key)) ||
+        typeof updated.alertsEnabled !== 'boolean' ||
+        !Number.isInteger(updated.freshnessThresholdHours) ||
+        updated.freshnessThresholdHours < 1 ||
+        updated.freshnessThresholdHours > 720 ||
+        !Array.isArray(updated.supportQuickReplies) ||
+        updated.supportQuickReplies.length > MAX_SUPPORT_QUICK_REPLIES ||
+        updated.supportQuickReplies.some((reply) =>
+          typeof reply !== 'string' || !reply.trim() || reply.length > 200)
+      ) {
+        throw new AdminStoreError('Vérifiez les alertes, le délai de fraîcheur et les réponses rapides.')
+      }
+      updated.supportQuickReplies = updated.supportQuickReplies.map((reply) => reply.trim())
+      return transact((nextState) => {
+        nextState.settings = updated
+        appendAuditTo(nextState, {
+          actorId,
+          action: 'admin_settings_updated',
+          details: `alerts=${updated.alertsEnabled},freshness_hours=${updated.freshnessThresholdHours}`,
+        })
+        return JSON.parse(JSON.stringify(updated))
+      })
     },
 
     async setShipmentOverride(trackingNumber, shipment, actorId) {

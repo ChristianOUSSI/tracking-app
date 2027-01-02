@@ -45,6 +45,17 @@ test('pins saved parcels and preserves the pin when tracking data is refreshed',
   assert.throws(() => store.setPinnedTracking('DEMO123456789', 'yes'), /doit être activé/)
 })
 
+test('archives and restores saved tracking while preserving archive state on refresh', () => {
+  const store = createCustomerStore(createMemoryStorage())
+  store.saveTracking('DEMO123456789', { carrierCode: 'demo' })
+
+  assert.equal(store.setArchivedTracking('DEMO123456789', true)[0].archived, true)
+  assert.equal(store.saveTracking('DEMO123456789', { currentStatus: 'DELIVERED' })[0].archived, true)
+  assert.equal(store.setArchivedTracking('DEMO123456789', false)[0].archived, false)
+  assert.throws(() => store.setArchivedTracking('DEMO987654321', true), /n’est pas enregistré/)
+  assert.throws(() => store.setArchivedTracking('DEMO123456789', 'yes'), /doit être activé/)
+})
+
 test('stores the latest successful verification and retains it when no new check time is supplied', () => {
   const store = createCustomerStore(createMemoryStorage())
   const lastCheckedAt = '2026-12-30T12:30:00.000Z'
