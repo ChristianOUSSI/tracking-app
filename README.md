@@ -39,8 +39,12 @@ cd frontend && npm install && npm run dev
 docker compose up --build
 ```
 
-Ouvrir http://localhost:5173 puis tester avec les numéros de démo :
-`DEMO123456789` (en transit) ou `DEMO987654321` (livré).
+Ouvrir http://localhost:5173 puis tester les exemples :
+`DEMO123456789` (avion), `DEMOSEA23456789` (bateau),
+`DEMORAIL3456789` (train) et `DEMO987654321` (route, livré).
+La section « parcours de démonstration » de l’accueil peut afficher ces trajets
+ensemble sur le globe ou la carte. Les événements et dates sont simulés ; ils ne
+proviennent pas des opérateurs et ne représentent pas des envois réels.
 
 ## Espace de suivi client
 
@@ -130,14 +134,16 @@ et informations d’attribution sont recensées dans
 
 La fiche de suivi propose aussi une progression en quatre étapes, la copie du
 numéro ou du lien, le partage natif quand le navigateur le permet et une version
-adaptée à l’impression. Le carnet client exporte une sauvegarde JSON versionnée ;
-son import fusionne les colis existants et valide le fichier avant toute écriture.
+adaptée à l’impression. Le carnet client exporte une sauvegarde JSON versionnée
+qui conserve notamment le mode de transport connu ; son import fusionne les colis
+existants et valide le fichier avant toute écriture.
 Chaque ligne du carnet permet aussi de copier directement le numéro de suivi.
 
 Le carnet peut aussi exporter un rapport CSV UTF-8 adapté aux tableurs et
 effacer les suivis locaux après confirmation. Le rapport protège les cellules
-CSV et neutralise les préfixes interprétés comme des formules. Les noms de pays
-sont affichés selon la langue choisie lorsque les données locales le permettent.
+CSV et neutralise les préfixes interprétés comme des formules. Il comprend le mode
+de transport et localise les noms de pays selon la langue choisie lorsque les
+données locales le permettent.
 
 La page d’accueil conserve séparément jusqu’à huit numéros consultés avec succès
 dans l’historique local du navigateur. Les entrées peuvent être supprimées
@@ -200,6 +206,7 @@ dans les réglages Vercel :
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Build | URL du projet, publique |
 | `VITE_SUPABASE_ANON_KEY` | Build | Clé publique soumise aux règles RLS |
+| `VITE_SITE_URL` | Build, recommandé | Domaine de production HTTPS pour les URL canoniques et le sitemap |
 | `SUPABASE_URL` | Runtime | URL du projet côté API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Runtime uniquement | Accès serveur privé, ne jamais exposer au navigateur |
 | `ADMIN_USERNAME` | Runtime | Identifiant du compte admin bootstrap |
@@ -219,11 +226,26 @@ dans Atlas sont ceux pris en charge par un adaptateur activé. Les autres numér
 peuvent être saisis, mais leurs événements exigent un accès de suivi auprès du
 transporteur correspondant ; un logo de transporteur n’active pas cet accès.
 
+Le guide `/guide-suivi-colis` et sa version anglaise sont les pages publiques
+référencées dans le sitemap produit au build. Elles fournissent un contenu
+statique bilingue, des liens `hreflang`, canoniques, données structurées et un
+extrait de lien que les éditeurs peuvent reprendre. Définir `VITE_SITE_URL` avec
+le domaine HTTPS canonique du site ; Vercel `VERCEL_PROJECT_PRODUCTION_URL` est
+utilisé si cette variable n’est pas définie. Les espaces client, admin,
+connexion et les pages contenant un numéro de suivi sont marqués `noindex`.
+Les consignes d’indexation sont dans `frontend/public/robots.txt`.
+
+Les backlinks entrants doivent être publiés par des sites tiers avec leur
+autorisation. Le code du site ne peut pas les créer légitimement ; l’extrait de
+lien du guide facilite une démarche éditoriale auprès de partenaires pertinents,
+mais ne publie aucun backlink à leur place.
+
 ## API
 
 | Méthode | Route                | Description                                  |
 | ------- | -------------------- | -------------------------------------------- |
 | GET     | `/api/track/:number` | Suivi d'un colis (shipment + événements)     |
+| GET     | `/api/demo/shipments` | Parcours publics de démonstration multimodaux |
 | GET     | `/api/carriers`      | Liste des transporteurs intégrés             |
 | POST    | `/api/support/conversations` | Ouvrir une conversation privée liée au colis |
 | GET     | `/api/support/conversations/:id` | Lire la conversation avec son jeton privé |
@@ -247,20 +269,64 @@ Réponse de `/api/track/:number` :
     "trackingNumber": "DEMO123456789",
     "carrier": "demo",
     "currentStatus": "IN_TRANSIT",
+    "transportMode": "air",
     "origin": { "city": "Paris", "country": "FR" },
-    "destination": { "city": "Cotonou", "country": "BJ" }
+    "destination": { "city": "Cotonou", "country": "BJ" },
+    "currentPosition": {
+      "city": "Dakar",
+      "country": "SN",
+      "latitude": 14.7167,
+      "longitude": -17.4677,
+      "precision": "approximate"
+    }
+  },
+  "trackingMeta": {
+    "source": "Démonstration Atlas",
+    "sourceType": "demo",
+    "verifiedAt": "2027-01-02T03:00:00.000Z",
+    "estimatedDelivery": null,
+    "freshnessThresholdHours": 72,
+    "alertsEnabled": true
   },
   "events": [
     {
       "shipmentId": "DEMO123456789",
-      "timestamp": "2026-08-12T09:15:00.000Z",
+      "timestamp": "2026-12-29T03:00:00.000Z",
       "location": { "city": "Paris", "country": "FR" },
       "statusDescription": "Colis pris en charge par le transporteur",
+      "statusDescriptionEn": "Parcel accepted by the carrier",
       "status": "INFO_RECEIVED"
+    },
+    {
+      "shipmentId": "DEMO123456789",
+      "timestamp": "2026-12-31T21:00:00.000Z",
+      "location": { "city": "Roissy CDG", "country": "FR" },
+      "statusDescription": "Départ du centre de tri international",
+      "statusDescriptionEn": "Departed the international sorting center",
+      "status": "IN_TRANSIT"
+    },
+    {
+      "shipmentId": "DEMO123456789",
+      "timestamp": "2027-01-01T22:00:00.000Z",
+      "location": {
+        "city": "Dakar",
+        "country": "SN",
+        "latitude": 14.7167,
+        "longitude": -17.4677,
+        "precision": "approximate"
+      },
+      "statusDescription": "Transit au centre de correspondance régional",
+      "statusDescriptionEn": "Transferred at the regional hub",
+      "status": "IN_TRANSIT"
     }
-  ]
+  ],
+  "attachments": []
 }
 ```
+
+Les horaires de cet exemple sont illustratifs. Les dates des événements de
+démonstration sont générées relativement au démarrage du backend ; l’heure de
+vérification Atlas est renvoyée séparément de la date du dernier scan.
 
 ## Intégrer un nouveau transporteur
 

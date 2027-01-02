@@ -16,6 +16,7 @@ const CITY_COORDINATES = Object.freeze({
   cotonou: [6.3703, 2.3912],
   dakar: [14.7167, -17.4677],
   doha: [25.2854, 51.531],
+  dijon: [47.322, 5.0415],
   dubai: [25.2048, 55.2708],
   dublin: [53.3498, -6.2603],
   frankfurt: [50.1109, 8.6821],
@@ -43,6 +44,7 @@ const CITY_COORDINATES = Object.freeze({
   paris: [48.8566, 2.3522],
   prague: [50.0755, 14.4378],
   rome: [41.9028, 12.4964],
+  rotterdam: [51.9244, 4.4777],
   san_francisco: [37.7749, -122.4194],
   sao_paulo: [-23.5505, -46.6333],
   seoul: [37.5665, 126.978],
@@ -88,7 +90,11 @@ function readProviderCoordinates(place) {
   const parsedLongitude = typeof longitude === 'number' ? longitude : Number.NaN
 
   return isValidCoordinates(parsedLatitude, parsedLongitude)
-    ? { latitude: parsedLatitude, longitude: parsedLongitude, precision: 'exact' }
+    ? {
+        latitude: parsedLatitude,
+        longitude: parsedLongitude,
+        precision: place.precision === 'approximate' ? 'approximate' : 'exact',
+      }
     : null
 }
 

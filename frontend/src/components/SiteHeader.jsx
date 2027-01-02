@@ -1,11 +1,25 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../authContext.js'
 import { useLocale } from '../localeContext.js'
 
 export default function SiteHeader() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { language, t, changeLanguage, preferenceError } = useLocale()
   const { user, loading } = useAuth()
+  const isGuide = pathname === '/guide-suivi-colis' || pathname === '/en/parcel-tracking-guide'
+  const activeLanguage = isGuide
+    ? pathname === '/en/parcel-tracking-guide' ? 'en' : 'fr'
+    : language
+  const guidePath = activeLanguage === 'en' ? '/en/parcel-tracking-guide' : '/guide-suivi-colis'
+
+  function toggleLanguage() {
+    const nextLanguage = activeLanguage === 'fr' ? 'en' : 'fr'
+    changeLanguage(nextLanguage)
+    if (isGuide) {
+      navigate(nextLanguage === 'en' ? '/en/parcel-tracking-guide' : '/guide-suivi-colis')
+    }
+  }
 
   return (
     <header className="site-header">
@@ -26,6 +40,9 @@ export default function SiteHeader() {
           <Link to="/" aria-current={pathname === '/' ? 'page' : undefined}>
             {t.navTrack}
           </Link>
+          <Link to={guidePath} aria-current={isGuide ? 'page' : undefined}>
+            {t.navGuide}
+          </Link>
           <Link to="/account" aria-current={pathname === '/account' ? 'page' : undefined}>
             {t.navAccount}
           </Link>
@@ -37,11 +54,11 @@ export default function SiteHeader() {
           <button
             className="locale-toggle"
             type="button"
-            onClick={() => changeLanguage(language === 'fr' ? 'en' : 'fr')}
-            aria-label={`${t.language}: ${language === 'fr' ? 'English' : 'Français'}`}
+            onClick={toggleLanguage}
+            aria-label={`${t.language}: ${activeLanguage === 'fr' ? 'English' : 'Français'}`}
             title={t.language}
           >
-            {language === 'fr' ? 'EN' : 'FR'}
+            {activeLanguage === 'fr' ? 'EN' : 'FR'}
           </button>
         </nav>
         {preferenceError && (

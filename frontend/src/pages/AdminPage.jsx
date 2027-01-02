@@ -913,7 +913,10 @@ export default function AdminPage() {
                         {overview.shipments.map((shipment) => (
                           <tr key={shipment.trackingNumber}>
                             <td data-label={t.adminTrackingNumber}><Link to={`/track/${encodeURIComponent(shipment.trackingNumber)}`}>{shipment.trackingNumber}</Link></td>
-                            <td data-label={t.adminRoute}>{getPlace(shipment.origin)} <span aria-hidden="true">→</span> {getPlace(shipment.destination)}</td>
+                            <td data-label={t.adminRoute}>
+                              {getPlace(shipment.origin)} <span aria-hidden="true">→</span> {getPlace(shipment.destination)}
+                              <small> · {t.transportModes[shipment.transportMode] || t.transportModes.other}</small>
+                            </td>
                             <td data-label={t.adminCurrentStatus}>
                               <div className="admin-shipment-actions">
                                 <select

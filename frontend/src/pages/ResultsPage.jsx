@@ -100,7 +100,12 @@ export default function ResultsPage() {
         setSaveState({ number, saved: false, error: '' })
         setSaveNotice({ number, message: t.removedFeedback })
       } else {
-        store.saveTracking(number, { currentStatus: status })
+        store.saveTracking(number, {
+          currentStatus: status,
+          carrierCode: state.data?.carrier?.code || '',
+          transportMode: shipment?.transportMode,
+          lastCheckedAt: trackingMeta?.verifiedAt || null,
+        })
         setSaveState({ number, saved: true, error: '' })
         setSaveNotice({ number, message: t.savedFeedback })
       }
@@ -272,10 +277,17 @@ export default function ResultsPage() {
                 origin={shipment.origin}
                 destination={shipment.destination}
                 currentPosition={currentPosition}
+                routeEvents={state.data.events}
                 showControls
               />
 
               <div className="shipment-details">
+                <div>
+                  <span className="detail-label">{t.transportModeLabel}</span>
+                  <span className="detail-value">
+                    {t.transportModes[shipment.transportMode] || t.transportModes.other}
+                  </span>
+                </div>
                 <div>
                   <span className="detail-label">{t.carrier}</span>
                   <span className="detail-value carrier-detail">
@@ -294,7 +306,11 @@ export default function ResultsPage() {
               <div className="tracking-confidence">
                 <div>
                   <span>{t.trackingSource}</span>
-                  <strong>{trackingMeta?.source || state.data.carrier.name}</strong>
+                  <strong>
+                    {trackingMeta?.sourceType === 'demo'
+                      ? t.demoTrackingSource
+                      : trackingMeta?.source || state.data.carrier.name}
+                  </strong>
                 </div>
                 <div>
                   <span>{t.trackingEstimate}</span>

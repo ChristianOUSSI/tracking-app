@@ -14,6 +14,7 @@ export function createTrackingEvent({
   timestamp,
   location,
   statusDescription,
+  statusDescriptionEn,
   status,
 }) {
   if (!shipmentId) throw new Error('shipmentId is required');
@@ -23,6 +24,7 @@ export function createTrackingEvent({
     timestamp: new Date(timestamp).toISOString(),
     location: location ?? null,
     statusDescription: statusDescription ?? '',
+    statusDescriptionEn: statusDescriptionEn ?? null,
     status: status ?? null,
   };
 }

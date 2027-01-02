@@ -202,8 +202,9 @@ export default function AccountPage() {
             if (!item.result || !stillSaved.has(item.trackingNumber)) continue
             store.saveTracking(item.trackingNumber, {
               currentStatus: item.result.shipment.currentStatus,
-              lastCheckedAt: new Date().toISOString(),
+              lastCheckedAt: item.result.trackingMeta?.verifiedAt || new Date().toISOString(),
               carrierCode: item.result.carrier.code,
+              transportMode: item.result.shipment.transportMode,
             })
           }
           if (user?.id) await persistStore(store)
@@ -288,8 +289,9 @@ export default function AccountPage() {
         notifyStatusChange(item, previousStatus, currentStatus, preferences, t, alertsEnabled)
         store.saveTracking(item.trackingNumber, {
           currentStatus,
-          lastCheckedAt: new Date().toISOString(),
+          lastCheckedAt: item.result.trackingMeta?.verifiedAt || new Date().toISOString(),
           carrierCode: item.result.carrier.code,
+          transportMode: item.result.shipment.transportMode,
         })
       }
       await persistStore(store)
@@ -335,8 +337,9 @@ export default function AccountPage() {
       notifyStatusChange(item, previousStatus, currentStatus, store.getPreferences(), t, alertsEnabled)
       const shipments = store.saveTracking(item.trackingNumber, {
         currentStatus,
-        lastCheckedAt: new Date().toISOString(),
+        lastCheckedAt: item.result.trackingMeta?.verifiedAt || new Date().toISOString(),
         carrierCode: item.result.carrier.code,
+        transportMode: item.result.shipment.transportMode,
       })
       await persistStore(store)
       setTrackingData((current) => ({ ...current, [item.trackingNumber]: item }))
@@ -401,8 +404,9 @@ export default function AccountPage() {
       for (const item of successful) {
         updated = store.saveTracking(item.trackingNumber, {
           currentStatus: item.result.shipment.currentStatus,
-          lastCheckedAt: new Date().toISOString(),
+          lastCheckedAt: item.result.trackingMeta?.verifiedAt || new Date().toISOString(),
           carrierCode: item.result.carrier.code,
+          transportMode: item.result.shipment.transportMode,
         })
       }
       await persistStore(store)
@@ -532,6 +536,7 @@ export default function AccountPage() {
         language,
         headers: t.reportHeaders,
         statusLabels: t.status,
+        transportModeLabels: t.transportModes,
         unknownStatus: t.unknownStatus,
       })
       const file = new Blob([csv], { type: 'text/csv;charset=utf-8' })
@@ -584,8 +589,9 @@ export default function AccountPage() {
         if (!item.result) continue
         store.saveTracking(item.trackingNumber, {
           currentStatus: item.result.shipment.currentStatus,
-          lastCheckedAt: new Date().toISOString(),
+          lastCheckedAt: item.result.trackingMeta?.verifiedAt || new Date().toISOString(),
           carrierCode: item.result.carrier.code,
+          transportMode: item.result.shipment.transportMode,
         })
       }
       await persistStore(store)
@@ -889,13 +895,21 @@ export default function AccountPage() {
                         {formatPlace(shipment.destination, language)}
                       </p>
                     )}
+                    {(shipment?.transportMode || item.transportMode) && (
+                      <p className="saved-transport-mode">
+                        {t.transportModes[shipment?.transportMode || item.transportMode] ||
+                          t.transportModes.other}
+                      </p>
+                    )}
                     {item.result && (
                       <div className="saved-latest-update">
                         <span className="latest-update-label">{t.latestCarrierUpdate}</span>
                         {latestEvent ? (
                           <>
                             <span className="latest-update-description">
-                              {latestEvent.statusDescription || t.unknownStatus}
+                              {(language === 'en' && latestEvent.statusDescriptionEn) ||
+                                latestEvent.statusDescription ||
+                                t.unknownStatus}
                             </span>
                             <span className="latest-update-meta">
                               <time dateTime={latestEvent.timestamp}>

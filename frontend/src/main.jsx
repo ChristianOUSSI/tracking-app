@@ -10,6 +10,8 @@ import AccountPage from './pages/AccountPage.jsx'
 import ResultsPage from './pages/ResultsPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import TrackingGuidePage from './pages/TrackingGuidePage.jsx'
+import SeoManager from './components/SeoManager.jsx'
 
 function PreloaderDismissal() {
   useEffect(() => {
@@ -28,9 +30,12 @@ function AtlasApp() {
       <LocaleProvider>
         <AuthProvider>
           <BrowserRouter>
+            <SeoManager />
             <PreloaderDismissal />
             <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/guide-suivi-colis" element={<TrackingGuidePage />} />
+              <Route path="/en/parcel-tracking-guide" element={<TrackingGuidePage />} />
               <Route path="/track/:number" element={<ResultsPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/admin" element={<AdminPage />} />

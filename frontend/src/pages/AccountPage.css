@@ -524,6 +524,8 @@
 .saved-route {
   margin: 8px 0 0 6px;
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   color: var(--muted);
   font-size: 11px;
@@ -531,6 +533,13 @@
 
 .saved-route span {
   color: var(--ochre);
+}
+
+.saved-transport-mode {
+  margin: 7px 0 0 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .saved-latest-update {

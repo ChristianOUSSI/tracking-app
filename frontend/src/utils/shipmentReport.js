@@ -18,7 +18,13 @@ function formatDate(timestamp, locale) {
   }).format(new Date(timestamp))
 }
 
-export function formatShipmentCsv(shipments, { language, headers, statusLabels, unknownStatus }) {
+export function formatShipmentCsv(shipments, {
+  language,
+  headers,
+  statusLabels,
+  transportModeLabels = {},
+  unknownStatus,
+}) {
   const locale = language === 'en' ? 'en-GB' : 'fr-FR'
   const rows = [
     headers,
@@ -31,6 +37,10 @@ export function formatShipmentCsv(shipments, { language, headers, statusLabels, 
         item.label,
         statusLabels[currentStatus] || currentStatus || unknownStatus,
         item.result?.carrier?.name,
+        transportModeLabels[shipment?.transportMode || item.transportMode] ||
+          shipment?.transportMode ||
+          item.transportMode ||
+          '',
         shipment?.origin ? formatPlace(shipment.origin, language) : '',
         shipment?.destination ? formatPlace(shipment.destination, language) : '',
         latestEvent?.statusDescription,

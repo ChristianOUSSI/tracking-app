@@ -1,3 +1,5 @@
+import { isSupportedTransportMode } from './utils/transportModes.js'
+
 const API_BASE = import.meta.env.VITE_API_URL || ''
 
 export async function fetchTracking(trackingNumber) {
@@ -10,6 +12,37 @@ export async function fetchTracking(trackingNumber) {
     throw error
   }
   return data
+}
+
+export async function fetchDemoShipments() {
+  const response = await fetch(`${API_BASE}/api/demo/shipments`)
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = new Error(data?.message || 'Impossible de charger les parcours de démonstration.')
+    error.status = response.status
+    throw error
+  }
+  if (!Array.isArray(data?.shipments)) {
+    throw new Error('La réponse des parcours de démonstration est invalide.')
+  }
+  for (const record of data.shipments) {
+    const events = record?.events
+    const latestEvent = Array.isArray(events)
+      ? [...events]
+          .filter((event) => Number.isFinite(Date.parse(event?.timestamp)))
+          .sort((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp))[0]
+      : null
+    if (
+      record?.carrier?.code !== 'demo' ||
+      typeof record?.shipment?.trackingNumber !== 'string' ||
+      !isSupportedTransportMode(record.shipment.transportMode) ||
+      !Array.isArray(events) ||
+      (latestEvent?.status && latestEvent.status !== record.shipment.currentStatus)
+    ) {
+      throw new Error('Les informations d’un parcours de démonstration sont incohérentes.')
+    }
+  }
+  return data.shipments
 }
 
 export async function fetchCarriers() {

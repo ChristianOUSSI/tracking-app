@@ -25,6 +25,44 @@ after(async () => {
   await Promise.all(temporaryDirectories.map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
+test('demo fleet and individual tracking endpoints return the same current shipment data', async (context) => {
+  const { store } = await createTemporaryStore();
+  const server = createApp({ adminStore: store }).listen(0);
+  context.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  await new Promise((resolve) => server.once('listening', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const fleetResponse = await fetch(`${baseUrl}/api/demo/shipments`);
+  assert.equal(fleetResponse.status, 200);
+  const { shipments } = await fleetResponse.json();
+  assert.deepEqual(
+    shipments.map(({ shipment }) => shipment.transportMode).sort(),
+    ['air', 'rail', 'road', 'sea'],
+  );
+
+  for (const sample of shipments) {
+    const trackingResponse = await fetch(
+      `${baseUrl}/api/track/${encodeURIComponent(sample.shipment.trackingNumber)}`,
+    );
+    assert.equal(trackingResponse.status, 200);
+    const tracking = await trackingResponse.json();
+    assert.equal(tracking.carrier.code, sample.carrier.code);
+    assert.deepEqual(tracking.shipment, sample.shipment);
+    assert.deepEqual(tracking.events, sample.events);
+    assert.equal(sample.trackingMeta.sourceType, 'demo');
+    assert.equal(sample.shipment.currentStatus, sample.events.at(-1).status);
+    assert.deepEqual(sample.shipment.currentPosition, sample.events.at(-1).location);
+    assert.ok(sample.events.every((event) => (
+      typeof event.statusDescription === 'string' &&
+      typeof event.statusDescriptionEn === 'string'
+    )));
+    assert.ok(Date.parse(sample.trackingMeta.verifiedAt) >= Date.parse(sample.events.at(-1).timestamp));
+    assert.ok(Date.parse(sample.events.at(-1).timestamp) <= Date.now());
+  }
+});
+
 test('admin store bootstraps securely and enforces the last-admin invariant', async () => {
   const { store, filePath } = await createTemporaryStore();
   assert.equal((await store.authenticate('ROOTADMIN', 'local-admin-password-2026')).role, 'admin');

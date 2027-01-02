@@ -1,8 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { AdminStoreError } from '../admin/adminStore.js';
-import { getAdapterForTrackingNumber, listCarriers } from '../carriers/registry.js';
-import { getShipmentStatusFromEvents } from '../data/store.js';
+import { getAdapterByCode, getAdapterForTrackingNumber, listCarriers } from '../carriers/registry.js';
+import {
+  getShipmentStatusFromEvents,
+  listShipments,
+} from '../data/store.js';
 import {
   ATTACHMENT_DIRECTORY,
   createSignedAttachmentUrl,
@@ -51,6 +54,46 @@ function hashChatToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function createTrackingPayload(trackingNumber, adapter, result, adminStore) {
+  const override = adminStore.getShipmentOverride(trackingNumber);
+  const metadata = adminStore.getShipmentTrackingMetadata(trackingNumber);
+  const settings = adminStore.getSettings();
+  const events = override?.events || result.events;
+  const shipment = {
+    ...result.shipment,
+    ...(override ? { currentStatus: override.currentStatus } : {}),
+  };
+  const latestEvent = [...events]
+    .filter((event) => Number.isFinite(Date.parse(event.timestamp)))
+    .sort((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp))[0];
+
+  return {
+    carrier: { code: adapter.code, name: adapter.name },
+    shipment: {
+      ...shipment,
+      currentStatus: getShipmentStatusFromEvents(shipment, events),
+      currentPosition: adminStore.getShipmentLocation(trackingNumber) ||
+        latestEvent?.location || null,
+    },
+    trackingMeta: {
+      source: metadata.sourceLabel || (adapter.code === 'demo' ? 'Démonstration Atlas' : adapter.name),
+      sourceType: metadata.sourceLabel ? 'custom' : adapter.code === 'demo' ? 'demo' : 'carrier',
+      verifiedAt: new Date().toISOString(),
+      estimatedDelivery: metadata.estimatedDelivery || result.shipment.estimatedDelivery || null,
+      freshnessThresholdHours: settings.freshnessThresholdHours,
+      alertsEnabled: settings.alertsEnabled,
+    },
+    events,
+    attachments: adminStore.listShipmentAttachments(trackingNumber, true).map((attachment) => ({
+      id: attachment.id,
+      fileName: attachment.fileName,
+      mediaType: attachment.mediaType,
+      size: attachment.size,
+      url: `/api/track/${encodeURIComponent(trackingNumber)}/attachments/${encodeURIComponent(attachment.id)}`,
+    })),
+  };
+}
+
 export function createTrackingRouter({
   adminStore,
   attachmentDirectory = ATTACHMENT_DIRECTORY,
@@ -62,6 +105,30 @@ export function createTrackingRouter({
 
   router.get('/carriers', (_req, res) => {
     res.json({ carriers: listCarriers() });
+  });
+
+  router.get('/demo/shipments', async (_req, res, next) => {
+    try {
+      const demoAdapter = getAdapterByCode('demo');
+      if (!demoAdapter || !listCarriers().some((carrier) => carrier.code === demoAdapter.code)) {
+        return res.json({ shipments: [] });
+      }
+
+      const shipments = await Promise.all(
+        listShipments()
+          .filter((shipment) => shipment.carrier === demoAdapter.code)
+          .map(async (shipment) => {
+            const result = await demoAdapter.track(shipment.trackingNumber);
+            return result
+              ? createTrackingPayload(shipment.trackingNumber, demoAdapter, result, adminStore)
+              : null;
+          })
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ shipments: shipments.filter(Boolean) });
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get('/config', (_req, res) => {
@@ -192,36 +259,9 @@ export function createTrackingRouter({
         });
       }
 
-      const override = adminStore.getShipmentOverride(trackingNumber);
-      const metadata = adminStore.getShipmentTrackingMetadata(trackingNumber);
-      const settings = adminStore.getSettings();
-      const events = override?.events || result.events;
-      const shipment = {
-        ...result.shipment,
-        ...(override ? { currentStatus: override.currentStatus } : {}),
-      };
+      const payload = createTrackingPayload(trackingNumber, adapter, result, adminStore);
       res.json({
-        carrier: { code: adapter.code, name: adapter.name },
-        shipment: {
-          ...shipment,
-          currentStatus: getShipmentStatusFromEvents(shipment, events),
-          currentPosition: adminStore.getShipmentLocation(trackingNumber),
-        },
-        trackingMeta: {
-          source: metadata.sourceLabel || (adapter.code === 'demo' ? 'Démonstration Atlas' : adapter.name),
-          verifiedAt: new Date().toISOString(),
-          estimatedDelivery: metadata.estimatedDelivery || result.shipment.estimatedDelivery || null,
-          freshnessThresholdHours: settings.freshnessThresholdHours,
-          alertsEnabled: settings.alertsEnabled,
-        },
-        events,
-        attachments: adminStore.listShipmentAttachments(trackingNumber, true).map((attachment) => ({
-          id: attachment.id,
-          fileName: attachment.fileName,
-          mediaType: attachment.mediaType,
-          size: attachment.size,
-          url: `/api/track/${encodeURIComponent(trackingNumber)}/attachments/${encodeURIComponent(attachment.id)}`,
-        })),
+        ...payload,
       });
     } catch (error) {
       next(error);

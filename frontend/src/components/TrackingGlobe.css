@@ -54,6 +54,30 @@
   stroke-linejoin: round;
 }
 
+.globe-fleet-route .globe-route-path {
+  stroke: var(--route-color);
+  stroke-width: 2.8;
+}
+
+.globe-fleet-route .globe-origin-marker circle:first-child {
+  stroke: var(--route-color);
+}
+
+.globe-fleet-route .globe-origin-marker circle:last-child,
+.globe-fleet-route .globe-parcel-marker path {
+  fill: var(--route-color);
+}
+
+.globe-fleet-route .globe-destination-marker circle:first-child {
+  stroke: var(--route-color);
+}
+
+.globe-fleet-route .globe-destination-marker circle:last-child,
+.globe-fleet-route .globe-parcel-marker circle {
+  fill: #fffefa;
+  stroke: var(--route-color);
+}
+
 .globe-origin-marker circle:first-child {
   fill: #fffefa;
   stroke: #365b49;
@@ -124,6 +148,10 @@
 
 .globe-legend-parcel {
   background: #9a573b;
+}
+
+.globe-legend-fleet {
+  background: #55728d;
 }
 
 .shipment-globe {

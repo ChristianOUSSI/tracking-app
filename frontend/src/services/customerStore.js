@@ -1,3 +1,5 @@
+import { isSupportedTransportMode } from '../utils/transportModes.js'
+
 const TRACKED_SHIPMENTS_KEY = 'atlas.trackedShipments.v1'
 const RECENT_TRACKING_KEY = 'atlas.recentTracking.v1'
 const PREFERENCES_KEY = 'atlas.preferences.v1'
@@ -111,6 +113,14 @@ export function createCustomerStore(storage) {
     return normalized
   }
 
+  function normalizeTransportMode(transportMode, trackingNumber) {
+    if (transportMode === undefined || transportMode === null || transportMode === '') return ''
+    if (typeof transportMode !== 'string' || !isSupportedTransportMode(transportMode)) {
+      throw new Error(`Le mode de transport du suivi ${trackingNumber} est invalide.`)
+    }
+    return transportMode
+  }
+
   return {
     getSavedShipments() {
       return readShipments()
@@ -181,6 +191,7 @@ export function createCustomerStore(storage) {
         const pinned = item.pinned
         const archived = item.archived
         const carrierCode = item.carrierCode
+        const transportMode = normalizeTransportMode(item.transportMode, trackingNumber)
         const lastCheckedAt = item.lastCheckedAt
         if (currentStatus !== null && !SHIPMENT_STATUSES.has(currentStatus)) {
           throw new Error(`Le statut du suivi ${trackingNumber} est invalide.`)
@@ -214,6 +225,7 @@ export function createCustomerStore(storage) {
           pinned,
           archived,
           carrierCode,
+          ...(transportMode ? { transportMode } : {}),
           lastCheckedAt,
           savedAt: item.savedAt || new Date().toISOString(),
         }
@@ -226,6 +238,7 @@ export function createCustomerStore(storage) {
       const merged = new Map(current.map((item) => [item.trackingNumber, item]))
       for (const item of importedByNumber.values()) {
         const existing = merged.get(item.trackingNumber)
+        const transportMode = item.transportMode || existing?.transportMode || ''
         merged.set(item.trackingNumber, {
           ...item,
           label: item.label || existing?.label || '',
@@ -233,6 +246,7 @@ export function createCustomerStore(storage) {
           pinned: item.pinned === undefined ? Boolean(existing?.pinned) : item.pinned,
           archived: item.archived === undefined ? Boolean(existing?.archived) : item.archived,
           carrierCode: item.carrierCode || existing?.carrierCode || '',
+          ...(transportMode ? { transportMode } : {}),
           lastCheckedAt:
             item.lastCheckedAt === undefined || item.lastCheckedAt === null
               ? existing?.lastCheckedAt ?? null
@@ -255,6 +269,7 @@ export function createCustomerStore(storage) {
       currentStatus = null,
       lastCheckedAt = null,
       carrierCode = '',
+      transportMode,
     } = {}) {
       const trackingNumber = normalizeNumber(number)
       const shipments = readShipments()
@@ -263,6 +278,7 @@ export function createCustomerStore(storage) {
       if (typeof carrierCode !== 'string' || carrierCode.length > 80) {
         throw new Error(`Le transporteur du suivi ${trackingNumber} est invalide.`)
       }
+      const normalizedTransportMode = normalizeTransportMode(transportMode, trackingNumber)
       if (
         lastCheckedAt !== null &&
         (typeof lastCheckedAt !== 'string' || Number.isNaN(Date.parse(lastCheckedAt)))
@@ -281,6 +297,9 @@ export function createCustomerStore(storage) {
         pinned: existing?.pinned ?? false,
         archived: existing?.archived ?? false,
         carrierCode: carrierCode || existing?.carrierCode || '',
+        ...((normalizedTransportMode || existing?.transportMode)
+          ? { transportMode: normalizedTransportMode || existing.transportMode }
+          : {}),
         lastCheckedAt: lastCheckedAt || existing?.lastCheckedAt || null,
         savedAt: existing?.savedAt || new Date().toISOString(),
       }

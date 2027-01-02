@@ -1,11 +1,6 @@
 import { sortTrackingEvents } from '../utils/trackingEvents.js'
+import { formatPlace } from '../utils/formatPlace.js'
 import './Timeline.css'
-
-function formatPlace(place) {
-  if (!place) return ''
-  if (typeof place === 'string') return place
-  return [place.city, place.country].filter(Boolean).join(', ')
-}
 
 function formatDate(timestamp, language) {
   return new Date(timestamp).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -30,10 +25,14 @@ export default function Timeline({ events, language = 'fr', emptyLabel = 'Aucun 
         >
           <span className="timeline-marker" aria-hidden="true" />
           <div className="timeline-content">
-            <p className="timeline-description">{event.statusDescription}</p>
+            <p className="timeline-description">
+              {language === 'en' && event.statusDescriptionEn
+                ? event.statusDescriptionEn
+                : event.statusDescription}
+            </p>
             <p className="timeline-meta">
               {formatDate(event.timestamp, language)}
-              {formatPlace(event.location) && ` · ${formatPlace(event.location)}`}
+              {formatPlace(event.location, language) && ` · ${formatPlace(event.location, language)}`}
             </p>
           </div>
         </li>

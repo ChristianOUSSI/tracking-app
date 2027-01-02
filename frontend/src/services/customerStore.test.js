@@ -71,6 +71,38 @@ test('stores the latest successful verification and retains it when no new check
   )
 })
 
+test('persists transport mode through refreshes and backup imports', () => {
+  const source = createCustomerStore(createMemoryStorage())
+  source.saveTracking('DEMO123456789', { transportMode: 'sea' })
+  source.saveTracking('DEMO123456789', { currentStatus: 'IN_TRANSIT' })
+
+  const backup = source.exportData()
+  assert.equal(backup.shipments[0].transportMode, 'sea')
+
+  const restored = createCustomerStore(createMemoryStorage())
+  assert.equal(restored.importShipments(backup)[0].transportMode, 'sea')
+  assert.equal(
+    restored.importShipments({
+      app: 'atlas-tracking',
+      version: 1,
+      shipments: [{ trackingNumber: 'DEMO123456789' }],
+    })[0].transportMode,
+    'sea',
+  )
+  assert.throws(
+    () => restored.importShipments({
+      app: 'atlas-tracking',
+      version: 1,
+      shipments: [{ trackingNumber: 'DEMO987654321', transportMode: 'submarine' }],
+    }),
+    /mode de transport/,
+  )
+  assert.throws(
+    () => restored.saveTracking('DEMO987654321', { transportMode: 'submarine' }),
+    /mode de transport/,
+  )
+})
+
 test('clears saved parcels without changing customer preferences', () => {
   const store = createCustomerStore(createMemoryStorage())
   store.saveTracking('DEMO123456789')

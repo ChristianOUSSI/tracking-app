@@ -28,6 +28,17 @@ test('prefers coordinates supplied by a carrier over local approximate positions
   })
 })
 
+test('preserves approximate precision for supplied coordinates', () => {
+  assert.deepEqual(
+    resolveGlobeLocation({
+      latitude: 14.7167,
+      longitude: -17.4677,
+      precision: 'approximate',
+    }),
+    { latitude: 14.7167, longitude: -17.4677, precision: 'approximate' },
+  )
+})
+
 test('uses an explicitly approximate country position when a city is unknown', () => {
   const location = resolveGlobeLocation({ city: 'Unknown city', country: 'FR' })
 

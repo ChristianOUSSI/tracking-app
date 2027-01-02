@@ -8,6 +8,8 @@ const ParcelMap = lazy(() => import('./ParcelMap.jsx'))
 
 const CENTER = 240
 const RADIUS = 194
+const ROUTE_COLORS = ['#365b49', '#a3543b', '#55728d', '#b27c45']
+const EMPTY_EVENTS = []
 
 function radians(degrees) {
   return (degrees * Math.PI) / 180
@@ -104,16 +106,41 @@ function routePath(origin, destination, rotation) {
   return points.join(' ')
 }
 
+function routePathThrough(points, rotation) {
+  if (points.length < 2) return ''
+  return points
+    .slice(1)
+    .map((point, index) => routePath(points[index], point, rotation))
+    .filter(Boolean)
+    .join(' ')
+}
+
 function getCenterLongitude(origin, destination) {
   if (!origin || !destination) return 0
   const difference = normalizeLongitude(destination.longitude - origin.longitude)
   return normalizeLongitude(origin.longitude + difference / 2)
 }
 
+function getFleetCenterLongitude(points) {
+  if (!points.length) return 0
+  const longitudeVectors = points.map((point) => radians(point.longitude))
+  const x = longitudeVectors.reduce((sum, longitude) => sum + Math.cos(longitude), 0)
+  const y = longitudeVectors.reduce((sum, longitude) => sum + Math.sin(longitude), 0)
+  return normalizeLongitude((Math.atan2(y, x) * 180) / Math.PI)
+}
+
+function getLatestEvent(events) {
+  return [...events]
+    .filter((event) => Number.isFinite(Date.parse(event?.timestamp)))
+    .sort((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp))[0]
+}
+
 export default function TrackingGlobe({
   origin,
   destination,
   currentPosition,
+  routeEvents = EMPTY_EVENTS,
+  shipments,
   className = '',
   showControls = false,
   editable = false,
@@ -127,7 +154,49 @@ export default function TrackingGlobe({
     const resolved = resolveGlobeLocation(currentPosition)
     return resolved ? { ...resolved, precision: currentPosition?.precision || resolved.precision } : null
   }, [currentPosition])
-  const routeCenter = getCenterLongitude(originPoint, destinationPoint)
+  const isFleet = Array.isArray(shipments)
+  const globeShipments = useMemo(() => {
+    const records = isFleet
+      ? shipments.map((record) => ({
+          shipment: record.shipment || record,
+          events: Array.isArray(record.events) ? record.events : [],
+        }))
+      : [{
+          shipment: { origin, destination, currentPosition },
+          events: Array.isArray(routeEvents) ? routeEvents : [],
+        }]
+
+    return records.map(({ shipment, events }) => {
+      const sortedEvents = [...events]
+        .filter((event) => Number.isFinite(Date.parse(event?.timestamp)))
+        .sort((first, second) => Date.parse(first.timestamp) - Date.parse(second.timestamp))
+      const latestEvent = getLatestEvent(sortedEvents)
+      const shipmentOrigin = resolveGlobeLocation(shipment.origin)
+      const shipmentDestination = resolveGlobeLocation(shipment.destination)
+      const position = shipment.currentPosition || latestEvent?.location
+      const shipmentPosition = resolveGlobeLocation(position)
+      const routePoints = [
+        shipmentOrigin,
+        ...sortedEvents.map((event) => resolveGlobeLocation(event.location)).filter(Boolean),
+        shipmentDestination,
+      ].filter(Boolean)
+      return {
+        trackingNumber: shipment.trackingNumber || '',
+        origin: shipment.origin,
+        destination: shipment.destination,
+        currentPosition: position,
+        originPoint: shipmentOrigin,
+        destinationPoint: shipmentDestination,
+        currentPoint: shipmentPosition
+          ? { ...shipmentPosition, precision: position?.precision || shipmentPosition.precision }
+          : null,
+        routePoints,
+      }
+    })
+  }, [currentPosition, destination, isFleet, origin, routeEvents, shipments])
+  const routeCenter = isFleet
+    ? getFleetCenterLongitude(globeShipments.flatMap((shipment) => shipment.routePoints))
+    : getCenterLongitude(originPoint, destinationPoint)
   const [rotationOffset, setRotationOffset] = useState(0)
   const [paused, setPaused] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -139,13 +208,11 @@ export default function TrackingGlobe({
   const locationDrag = useRef(false)
   const svgRef = useRef(null)
   const rotation = normalizeLongitude(routeCenter + rotationOffset)
-  const originProjection = originPoint ? project(originPoint, rotation) : null
-  const destinationProjection = destinationPoint ? project(destinationPoint, rotation) : null
-  const currentProjection = currentPoint ? project(currentPoint, rotation) : null
-  const route = routePath(originPoint, destinationPoint, rotation)
-  const svgLabel = origin && destination
-    ? `${t.globeRouteHeading}: ${formatPlace(origin, language)} → ${formatPlace(destination, language)}`
-    : t.globeCaption
+  const svgLabel = isFleet
+    ? `${t.demoFleetMapLabel}: ${globeShipments.length}`
+    : origin && destination
+      ? `${t.globeRouteHeading}: ${formatPlace(origin, language)} → ${formatPlace(destination, language)}`
+      : t.globeCaption
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -156,7 +223,7 @@ export default function TrackingGlobe({
   }, [])
 
   useEffect(() => {
-    if (paused || reducedMotion || dragging || editable || viewMode !== 'globe') return undefined
+    if (paused || reducedMotion || dragging || editable || isFleet || viewMode !== 'globe') return undefined
 
     let animationFrame
     let lastUpdate = 0
@@ -169,7 +236,7 @@ export default function TrackingGlobe({
     }
     animationFrame = window.requestAnimationFrame(rotate)
     return () => window.cancelAnimationFrame(animationFrame)
-  }, [paused, reducedMotion, dragging, editable, viewMode])
+  }, [paused, reducedMotion, dragging, editable, isFleet, viewMode])
 
   function startGlobeDrag(event) {
     if (!showControls || editable || event.button !== 0) return
@@ -264,6 +331,8 @@ export default function TrackingGlobe({
             origin={originPoint}
             destination={destinationPoint}
             position={currentPoint}
+            routePoints={isFleet ? undefined : globeShipments[0]?.routePoints}
+            shipments={isFleet ? globeShipments : undefined}
             layerType={mapLayerType}
             onLayerTypeChange={setMapLayerType}
             editable={editable}
@@ -316,29 +385,51 @@ export default function TrackingGlobe({
                   ) : null
                 })}
               </g>
-              {route && <path className="globe-route-path" d={route} />}
-              {originProjection?.visible && (
-                <g className="globe-origin-marker">
-                  <circle cx={originProjection.x} cy={originProjection.y} r="9" />
-                  <circle cx={originProjection.x} cy={originProjection.y} r="3.5" />
-                </g>
-              )}
-              {destinationProjection?.visible && (
-                <g className="globe-destination-marker">
-                  <circle cx={destinationProjection.x} cy={destinationProjection.y} r="10" />
-                  <circle cx={destinationProjection.x} cy={destinationProjection.y} r="4" />
-                </g>
-              )}
-              {currentProjection?.visible && (
-                <g
-                  className={`globe-parcel-marker${editable ? ' globe-parcel-marker-editable' : ''}`}
-                  onPointerDown={startLocationDrag}
-                  aria-label={t.parcelPosition}
-                >
-                  <circle cx={currentProjection.x} cy={currentProjection.y} r="12" />
-                  <path d={`M${currentProjection.x - 4} ${currentProjection.y - 4}h8v8h-8z`} />
-                </g>
-              )}
+              {globeShipments.map((shipment, index) => {
+                const color = ROUTE_COLORS[index % ROUTE_COLORS.length]
+                const route = routePathThrough(shipment.routePoints, rotation)
+                const shipmentOrigin = shipment.originPoint
+                  ? project(shipment.originPoint, rotation)
+                  : null
+                const shipmentDestination = shipment.destinationPoint
+                  ? project(shipment.destinationPoint, rotation)
+                  : null
+                const shipmentPosition = shipment.currentPoint
+                  ? project(shipment.currentPoint, rotation)
+                  : null
+
+                return (
+                  <g
+                    className="globe-fleet-route"
+                    key={shipment.trackingNumber || `route-${index}`}
+                    style={{ '--route-color': color }}
+                  >
+                    {route && <path className="globe-route-path" d={route} />}
+                    {shipmentOrigin?.visible && (
+                      <g className="globe-origin-marker">
+                        <circle cx={shipmentOrigin.x} cy={shipmentOrigin.y} r="9" />
+                        <circle cx={shipmentOrigin.x} cy={shipmentOrigin.y} r="3.5" />
+                      </g>
+                    )}
+                    {shipmentDestination?.visible && (
+                      <g className="globe-destination-marker">
+                        <circle cx={shipmentDestination.x} cy={shipmentDestination.y} r="10" />
+                        <circle cx={shipmentDestination.x} cy={shipmentDestination.y} r="4" />
+                      </g>
+                    )}
+                    {shipmentPosition?.visible && (
+                      <g
+                        className={`globe-parcel-marker${editable ? ' globe-parcel-marker-editable' : ''}`}
+                        onPointerDown={startLocationDrag}
+                        aria-label={t.parcelPosition}
+                      >
+                        <circle cx={shipmentPosition.x} cy={shipmentPosition.y} r="12" />
+                        <path d={`M${shipmentPosition.x - 4} ${shipmentPosition.y - 4}h8v8h-8z`} />
+                      </g>
+                    )}
+                  </g>
+                )
+              })}
             </g>
           </g>
         </svg>
@@ -346,19 +437,25 @@ export default function TrackingGlobe({
       {showControls && (
         <figcaption className="tracking-globe-caption">
           <div className="tracking-globe-legend">
-            {origin && (
+            {isFleet && (
+              <span>
+                <i className="globe-legend-fleet" aria-hidden="true" />
+                <span>{t.demoFleetMapLabel}: {globeShipments.length}</span>
+              </span>
+            )}
+            {!isFleet && origin && (
               <span>
                 <i className="globe-legend-origin" aria-hidden="true" />
                 <span>{t.origin}: {formatPlace(origin, language)}</span>
               </span>
             )}
-            {destination && (
+            {!isFleet && destination && (
               <span>
                 <i className="globe-legend-destination" aria-hidden="true" />
                 <span>{t.destination}: {formatPlace(destination, language)}</span>
               </span>
             )}
-            {currentPoint && (
+            {!isFleet && currentPoint && (
               <span>
                 <i className="globe-legend-parcel" aria-hidden="true" />
                 <span>{t.parcelPosition}: {currentPoint.precision === 'approximate' ? t.globePositionApproximate : t.globePositionEstimated}</span>
@@ -385,11 +482,11 @@ export default function TrackingGlobe({
               >
                 →
               </button>
-              {originPoint?.precision === 'country' || destinationPoint?.precision === 'country' ||
-                currentPoint?.precision === 'approximate' ? (
+              {!isFleet && (originPoint?.precision === 'country' || destinationPoint?.precision === 'country' ||
+                currentPoint?.precision === 'approximate') ? (
                   <span>{t.globePositionApproximate}</span>
                 ) : null}
-              {(!originPoint || !destinationPoint) && <span>{t.globePositionUnavailable}</span>}
+              {!isFleet && (!originPoint || !destinationPoint) && <span>{t.globePositionUnavailable}</span>}
               {reducedMotion ? (
                 <span>{t.globeMotionReduced}</span>
               ) : (

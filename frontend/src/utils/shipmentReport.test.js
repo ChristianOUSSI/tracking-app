@@ -7,6 +7,7 @@ const headers = [
   'Name',
   'Status',
   'Carrier',
+  'Transport mode',
   'Origin',
   'Destination',
   'Latest event',
@@ -23,6 +24,7 @@ test('exports rows with localized country names and the most recent event', () =
       result: {
         shipment: {
           currentStatus: 'DELIVERED',
+          transportMode: 'air',
           origin: { city: 'Paris', country: 'FR' },
           destination: { city: 'Cotonou', country: 'BJ' },
         },
@@ -33,12 +35,19 @@ test('exports rows with localized country names and the most recent event', () =
         ],
       },
     }],
-    { language: 'en', headers, statusLabels, unknownStatus: 'Unknown' },
+    {
+      language: 'en',
+      headers,
+      statusLabels,
+      transportModeLabels: { air: 'Air' },
+      unknownStatus: 'Unknown',
+    },
   )
 
   assert.ok(csv.startsWith('\uFEFF'))
   assert.ok(csv.includes('"Paris, France"'))
   assert.ok(csv.includes('"Cotonou, Benin"'))
+  assert.ok(csv.includes('"Parcel Co.","Air","Paris, France"'))
   assert.ok(csv.includes('"Delivered","'))
   assert.ok(csv.includes('"Delivered"'))
   assert.ok(!csv.includes('"Collected"'))
