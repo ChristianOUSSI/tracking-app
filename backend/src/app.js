@@ -13,7 +13,17 @@ export function createApp({
   adminAllowedOrigins = [],
   attachmentDirectory = ATTACHMENT_DIRECTORY,
   supabaseClient = null,
+  trackingQuotaEnabled = false,
+  freeMonthlyShipmentLimit = 3,
 }) {
+  if (
+    trackingQuotaEnabled &&
+    (!supabaseClient || !Number.isInteger(freeMonthlyShipmentLimit) ||
+      freeMonthlyShipmentLimit < 1 || freeMonthlyShipmentLimit > 10000)
+  ) {
+    throw new Error('Un quota actif requiert Supabase et une limite mensuelle entière valide.')
+  }
+
   const app = express();
   const corsOrigins = (process.env.CORS_ORIGIN || '*').split(',').map((origin) => origin.trim());
 
@@ -61,7 +71,13 @@ export function createApp({
     sessionSecret: process.env.ADMIN_SESSION_SECRET || '',
     supabaseClient,
   }));
-  app.use('/api', createTrackingRouter({ adminStore, attachmentDirectory, supabaseClient }));
+  app.use('/api', createTrackingRouter({
+    adminStore,
+    attachmentDirectory,
+    supabaseClient,
+    trackingQuotaEnabled,
+    freeMonthlyShipmentLimit,
+  }));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'NOT_FOUND', message: 'Route inconnue.' });

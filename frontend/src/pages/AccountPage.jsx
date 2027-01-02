@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../authContext.js'
 import CarrierMark from '../components/CarrierMark.jsx'
 import SiteHeader from '../components/SiteHeader.jsx'
-import { fetchCarriers, fetchPublicSettings, fetchTracking } from '../api.js'
+import {
+  fetchCarriers,
+  fetchCustomerUsage,
+  fetchPublicSettings,
+  fetchTracking,
+} from '../api.js'
 import { useLocale } from '../localeContext.js'
 import { getCustomerStore } from '../services/customerStore.js'
 import { formatPlace } from '../utils/formatPlace.js'
@@ -92,6 +97,7 @@ export default function AccountPage() {
   const [carriers, setCarriers] = useState([])
   const [carrierError, setCarrierError] = useState('')
   const [publicSettings, setPublicSettings] = useState(null)
+  const [customerQuota, setCustomerQuota] = useState(null)
   const [autoRefreshMinutes, setAutoRefreshMinutes] = useState(
     initialPreferences.autoRefreshMinutes || 0,
   )
@@ -132,6 +138,26 @@ export default function AccountPage() {
 
   const getStore = useCallback(() => getCustomerStore(user?.id || ''), [user?.id])
   const alertsEnabled = publicSettings?.alertsEnabled === true
+
+  useEffect(() => {
+    if (!publicSettings?.trackingQuotaEnabled || !user?.id) {
+      setCustomerQuota(null)
+      return undefined
+    }
+
+    let cancelled = false
+    fetchCustomerUsage()
+      .then((quota) => {
+        if (!cancelled) setCustomerQuota(quota)
+      })
+      .catch((error) => {
+        if (!cancelled) setErrorMessage(error.message)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [publicSettings?.trackingQuotaEnabled, user?.id])
+
   const persistStore = useCallback(
     async (store = getStore()) => saveCustomerAccount(user?.id, store),
     [getStore, user?.id],
@@ -397,6 +423,10 @@ export default function AccountPage() {
     )
     const successful = results.filter((item) => item.result)
     const failed = results.filter((item) => item.error)
+    const latestQuota = [...results]
+      .reverse()
+      .find((item) => item.result?.quota)?.result.quota
+    if (latestQuota) setCustomerQuota(latestQuota)
 
     try {
       const store = getStore()
@@ -739,7 +769,11 @@ export default function AccountPage() {
               rows={2}
             />
             <div className="form-action-row">
-              <span>{t.addLimit}</span>
+              <span>
+                {publicSettings?.trackingQuotaEnabled && customerQuota
+                  ? t.monthlyTrackingQuota(customerQuota.used, customerQuota.monthly_limit)
+                  : t.addLimit}
+              </span>
               <button
                 type="submit"
                 disabled={loading || refreshingNumbers.size > 0 || !trackingNumbers.trim()}

@@ -34,6 +34,8 @@ async function initializeHandler() {
     adminStore,
     adminAllowedOrigins: allowedOrigins,
     supabaseClient: client,
+    trackingQuotaEnabled: process.env.TRACKING_QUOTAS_ENABLED === 'true',
+    freeMonthlyShipmentLimit: Number(process.env.TRACKING_FREE_MONTHLY_LIMIT) || 3,
   }))
 }
 

@@ -209,6 +209,8 @@ dans les réglages Vercel :
 | `VITE_SITE_URL` | Build, recommandé | Domaine de production HTTPS pour les URL canoniques et le sitemap |
 | `SUPABASE_URL` | Runtime | URL du projet côté API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Runtime uniquement | Accès serveur privé, ne jamais exposer au navigateur |
+| `TRACKING_QUOTAS_ENABLED` | Runtime, facultatif | Active le quota mensuel par compte vérifié après application du schéma Supabase |
+| `TRACKING_FREE_MONTHLY_LIMIT` | Runtime, facultatif | Nombre de numéros distincts suivis gratuitement par compte et par mois UTC (3 par défaut) |
 | `ADMIN_USERNAME` | Runtime | Identifiant du compte admin bootstrap |
 | `ADMIN_PASSWORD` | Runtime | Mot de passe bootstrap d’au moins 16 caractères |
 | `ADMIN_SESSION_SECRET` | Runtime | Secret aléatoire long pour signer les sessions |
@@ -225,6 +227,16 @@ une variable `VITE_`. Les seuls numéros qui produisent actuellement un historiq
 dans Atlas sont ceux pris en charge par un adaptateur activé. Les autres numéros
 peuvent être saisis, mais leurs événements exigent un accès de suivi auprès du
 transporteur correspondant ; un logo de transporteur n’active pas cet accès.
+
+Pour activer le quota gratuit côté serveur sur un projet Supabase existant,
+appliquer `supabase/migrations/20270102000000_customer_tracking_quota.sql`;
+sur un nouveau projet, le schéma principal contient aussi ces objets. Configurer
+les clés Supabase au build et au runtime, puis définir
+`TRACKING_QUOTAS_ENABLED=true`. Le quota compte un numéro distinct par compte
+et par mois UTC ; une nouvelle actualisation du même numéro ne le consomme pas.
+La limite est de trois par défaut et peut être réglée par variable
+`TRACKING_FREE_MONTHLY_LIMIT`. Le quota ne s’active pas sans Supabase et une
+adresse e-mail client confirmée.
 
 Le guide `/guide-suivi-colis` et sa version anglaise sont les pages publiques
 référencées dans le sitemap produit au build. Elles fournissent un contenu

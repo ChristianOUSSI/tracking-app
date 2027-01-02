@@ -1,6 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { AdminStoreError } from '../admin/adminStore.js';
+import {
+  CustomerQuotaError,
+  getCustomerQuota,
+  getVerifiedCustomer,
+  reserveCustomerShipment,
+} from '../customer/quota.js';
 import { getAdapterByCode, getAdapterForTrackingNumber, listCarriers } from '../carriers/registry.js';
 import {
   getShipmentStatusFromEvents,
@@ -98,6 +104,8 @@ export function createTrackingRouter({
   adminStore,
   attachmentDirectory = ATTACHMENT_DIRECTORY,
   supabaseClient = null,
+  trackingQuotaEnabled = false,
+  freeMonthlyShipmentLimit = 3,
 }) {
   const router = Router();
   const limitSupportRequests = createSupportRateLimiter(SUPPORT_RATE_LIMIT);
@@ -137,7 +145,33 @@ export function createTrackingRouter({
     res.json({
       alertsEnabled: settings.alertsEnabled,
       freshnessThresholdHours: settings.freshnessThresholdHours,
+      trackingQuotaEnabled,
+      freeMonthlyShipmentLimit: trackingQuotaEnabled ? freeMonthlyShipmentLimit : null,
     });
+  });
+
+  router.get('/account/usage', async (req, res, next) => {
+    if (!trackingQuotaEnabled) {
+      return res.status(503).json({
+        error: 'TRACKING_QUOTA_UNAVAILABLE',
+        message: 'Le quota client n’est pas encore activé.',
+      });
+    }
+    try {
+      const customer = await getVerifiedCustomer(req, supabaseClient);
+      const quota = await getCustomerQuota(
+        supabaseClient,
+        customer.id,
+        freeMonthlyShipmentLimit,
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ quota });
+    } catch (error) {
+      if (error instanceof CustomerQuotaError) {
+        return res.status(error.status).json({ error: error.code, message: error.message });
+      }
+      next(error);
+    }
   });
 
   router.post('/support/conversations', limitSupportRequests, async (req, res, next) => {
@@ -234,6 +268,9 @@ export function createTrackingRouter({
 
   router.get('/track/:number', async (req, res, next) => {
     try {
+      const customer = trackingQuotaEnabled
+        ? await getVerifiedCustomer(req, supabaseClient)
+        : null;
       const trackingNumber = req.params.number.trim().toUpperCase();
 
       if (!TRACKING_NUMBER_PATTERN.test(trackingNumber)) {
@@ -260,10 +297,29 @@ export function createTrackingRouter({
       }
 
       const payload = createTrackingPayload(trackingNumber, adapter, result, adminStore);
+      if (customer) {
+        const quota = await reserveCustomerShipment(
+          supabaseClient,
+          customer.id,
+          trackingNumber,
+          freeMonthlyShipmentLimit,
+        );
+        if (!quota.allowed) {
+          return res.status(429).json({
+            error: 'TRACKING_QUOTA_EXCEEDED',
+            message: 'Votre quota gratuit de suivis pour ce mois est atteint.',
+            quota,
+          });
+        }
+        payload.quota = quota;
+      }
       res.json({
         ...payload,
       });
     } catch (error) {
+      if (error instanceof CustomerQuotaError) {
+        return res.status(error.status).json({ error: error.code, message: error.message });
+      }
       next(error);
     }
   });

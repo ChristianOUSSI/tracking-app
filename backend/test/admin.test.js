@@ -63,6 +63,81 @@ test('demo fleet and individual tracking endpoints return the same current shipm
   }
 });
 
+test('verified customer tracking enforces the monthly shipment quota and exposes usage', async (context) => {
+  const { store } = await createTemporaryStore();
+  const calls = [];
+  const supabaseClient = {
+    auth: {
+      async getUser(token) {
+        if (token === 'unverified') {
+          return {
+            data: { user: { id: 'customer-1', email: 'parcel@example.test' } },
+            error: null,
+          };
+        }
+        return {
+          data: {
+            user: {
+              id: 'customer-1',
+              email: 'parcel@example.test',
+              email_confirmed_at: '2027-01-01T00:00:00.000Z',
+            },
+          },
+          error: null,
+        };
+      },
+    },
+    async rpc(name, parameters) {
+      calls.push({ name, parameters });
+      return {
+        data: [{
+          allowed: name === 'get_customer_tracking_quota',
+          used: 3,
+          monthly_limit: 3,
+          remaining: 0,
+          period: '2027-01',
+        }],
+        error: null,
+      };
+    },
+  };
+  const server = createApp({
+    adminStore: store,
+    supabaseClient,
+    trackingQuotaEnabled: true,
+    freeMonthlyShipmentLimit: 3,
+  }).listen(0);
+  context.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  await new Promise((resolve) => server.once('listening', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const anonymous = await fetch(`${baseUrl}/api/track/DEMO123456789`);
+  assert.equal(anonymous.status, 401);
+
+  const unverified = await fetch(`${baseUrl}/api/track/DEMO123456789`, {
+    headers: { Authorization: 'Bearer unverified' },
+  });
+  assert.equal(unverified.status, 403);
+
+  const overQuota = await fetch(`${baseUrl}/api/track/DEMO123456789`, {
+    headers: { Authorization: 'Bearer verified' },
+  });
+  assert.equal(overQuota.status, 429);
+  assert.equal((await overQuota.json()).quota.remaining, 0);
+
+  const usage = await fetch(`${baseUrl}/api/account/usage`, {
+    headers: { Authorization: 'Bearer verified' },
+  });
+  assert.equal(usage.status, 200);
+  assert.equal((await usage.json()).quota.used, 3);
+  assert.deepEqual(calls.map(({ name }) => name), [
+    'reserve_customer_tracking_shipment',
+    'get_customer_tracking_quota',
+  ]);
+});
+
 test('admin store bootstraps securely and enforces the last-admin invariant', async () => {
   const { store, filePath } = await createTemporaryStore();
   assert.equal((await store.authenticate('ROOTADMIN', 'local-admin-password-2026')).role, 'admin');
@@ -361,6 +436,8 @@ test('admin API enforces origin, CSRF, roles, and audits shipment status edits',
   assert.deepEqual((await (await fetch(`${baseUrl}/api/config`)).json()), {
     alertsEnabled: false,
     freshnessThresholdHours: 24,
+    trackingQuotaEnabled: false,
+    freeMonthlyShipmentLimit: null,
   });
 
   const createdViewer = await fetch(`${baseUrl}/api/admin/users`, {

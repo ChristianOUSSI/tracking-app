@@ -1,9 +1,20 @@
 import { isSupportedTransportMode } from './utils/transportModes.js'
+import { supabase } from './supabaseClient.js'
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
 
+async function getCustomerAuthHeaders() {
+  if (!supabase) return {}
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw new Error(`Impossible de vérifier la session client: ${error.message}`)
+  const accessToken = data.session?.access_token
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+}
+
 export async function fetchTracking(trackingNumber) {
-  const response = await fetch(`${API_BASE}/api/track/${encodeURIComponent(trackingNumber)}`)
+  const response = await fetch(`${API_BASE}/api/track/${encodeURIComponent(trackingNumber)}`, {
+    headers: await getCustomerAuthHeaders(),
+  })
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const message = data?.message || 'Une erreur est survenue.'
@@ -12,6 +23,27 @@ export async function fetchTracking(trackingNumber) {
     throw error
   }
   return data
+}
+
+export async function fetchCustomerUsage() {
+  const response = await fetch(`${API_BASE}/api/account/usage`, {
+    headers: await getCustomerAuthHeaders(),
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new Error(data?.message || 'Impossible de vérifier le quota de suivi.')
+  }
+  const quota = data?.quota
+  if (
+    typeof quota?.allowed !== 'boolean' ||
+    !Number.isInteger(quota.used) ||
+    !Number.isInteger(quota.monthly_limit) ||
+    !Number.isInteger(quota.remaining) ||
+    typeof quota.period !== 'string'
+  ) {
+    throw new Error('La réponse du quota de suivi est invalide.')
+  }
+  return quota
 }
 
 export async function fetchDemoShipments() {
@@ -70,7 +102,11 @@ export async function fetchPublicSettings() {
   if (
     typeof data?.alertsEnabled !== 'boolean' ||
     !Number.isInteger(data?.freshnessThresholdHours) ||
-    data.freshnessThresholdHours < 1
+    data.freshnessThresholdHours < 1 ||
+    typeof data?.trackingQuotaEnabled !== 'boolean' ||
+    (data.trackingQuotaEnabled &&
+      (!Number.isInteger(data.freeMonthlyShipmentLimit) || data.freeMonthlyShipmentLimit < 1)) ||
+    (!data.trackingQuotaEnabled && data.freeMonthlyShipmentLimit !== null)
   ) {
     throw new Error('Les réglages publics du suivi sont invalides.')
   }
